@@ -2,6 +2,7 @@
 // Si el servidor no responde, no pasa nada: los logros se quedan en el navegador (js/logros.js).
 (function () {
   "use strict";
+  if (window.NUBE === "firebase") return;          // con Firebase se usa js/nube-firebase.js
   var script = document.currentScript;
   var URL_API = script && script.src ? new URL("../api/index.php", script.src).href : "api/index.php";
   var N = window.Nube = { activo: window.NUBE_API !== false, usuario: null, error: null, listo: null, alCambiar: null };

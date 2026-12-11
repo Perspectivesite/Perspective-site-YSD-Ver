@@ -5,18 +5,18 @@ service cloud.firestore {
     function sesion() { return request.auth != null; }
     function mio(uid) { return sesion() && request.auth.uid == uid; }
 
-    // Catálogo: todos lo leen, nadie lo escribe desde el navegador (se siembra con el script).
+    // Catálogo (opcional, ya no hace falta sembrarlo): todos lo leen, nadie lo escribe desde el navegador.
     match /logros/{k} { allow read: if true; allow write: if false; }
 
     match /usuarios/{uid} {
       allow read, create, update, delete: if mio(uid);
 
-      // Logro propio: solo crear (no editar), solo si existe en el catálogo,
+      // Logro propio: solo crear (no editar), solo con una clave de logro válida (juego_id),
       // y en el mismo lote el contador debe subir exactamente 1. Borrarlo exige bajarlo 1.
       match /logros/{k} {
         allow read: if mio(uid);
         allow create: if mio(uid)
-          && exists(/databases/$(database)/documents/logros/$(k))
+          && k.matches('^(depresion|alzheimer|autismo|ysd)_[A-Za-z0-9_]+$')
           && request.resource.data.keys().hasOnly(['obtenidoEn', 'juego'])
           && request.resource.data.obtenidoEn == request.time
           && getAfter(/databases/$(database)/documents/conteoLogros/$(k)).data.desbloqueos
