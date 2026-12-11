@@ -712,9 +712,10 @@
         ctx.beginPath(); ctx.ellipse(cx, cy, 150, 60, 0, 0, 6.3); ctx.ellipse(cx + 90, cy + 20, 110, 50, 0, 0, 6.3); ctx.fill();
       }
     }
-    if (a.hora !== "noche" && a.clima !== "lluvia") {
-      for (i = 0; i < 9; i++) {
-        var p = ((t / (9000 + i * 900)) + ruido1(i)) % 1, lx = p * (VW + 80) - 40 + Math.sin(t / 700 + i) * 10, ly = ruido1(i * 3) * VH * 0.9 + p * 60 + Math.sin(t / 500 + i * 2) * 6;
+    var aura = Mu.aura, nh = aura ? 30 : 9, rapido = aura ? 3.2 : 1;
+    if ((a.hora !== "noche" || aura) && a.clima !== "lluvia") {
+      for (i = 0; i < nh; i++) {
+        var p = ((t * rapido / (9000 + i * 900)) + ruido1(i)) % 1, lx = p * (VW + 80) - 40 + Math.sin(t * rapido / 700 + i) * 10 * rapido, ly = ruido1(i * 3) * VH * 0.9 + p * 60 * rapido + Math.sin(t / 500 + i * 2) * 6;
         ctx.fillStyle = ["#6f9a3c", "#d98a3a", "#a8c25a"][i % 3]; ctx.globalAlpha = 0.85;
         ctx.fillRect(Math.round(lx), Math.round(ly), 2, 2); ctx.fillRect(Math.round(lx) + 1, Math.round(ly) - 1, 1, 1);
       }
@@ -850,6 +851,7 @@
     multiplicar(ctx, TINTE_CLIMA[a.clima] || "#fff", 0.7);
     multiplicar(ctx, TINTE_RUTA[a.ruta] || "#fff", 0.6);
     luzFarolas(ctx, cam, a);
+    if (Mu.aura) auraLuz(ctx, cam, a);
     if (a.clima === "lluvia" && a.exterior) lloverMundo(ctx);
     // viñeta: se cierra con la carga
     var vg = 0.16 + 0.035 * a.carga, g = ctx.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, H * 0.95);
@@ -897,6 +899,27 @@
     ctx.restore();
   }
 
+  function auraLuz(ctx, cam, a) {
+    var t = Motor.reducirMovimiento ? 0 : J.t, z = cam.z, px = (E.x - cam.x) * z, py = (E.y - 14 - cam.y) * z, k = 0.85 + 0.15 * Math.sin(t / 260), i;
+    ctx.save(); ctx.globalCompositeOperation = "lighter";
+    if (a.exterior) {
+      ctx.fillStyle = "rgba(255,190,110,.16)"; ctx.fillRect(0, 0, W, H);
+      for (i = 0; i < 5; i++) {
+        var rx = 40 + i * 140 + Math.sin(t / 1300 + i) * 30;
+        ctx.fillStyle = "rgba(255,226,160," + (0.07 + 0.04 * Math.sin(t / 700 + i * 2)).toFixed(3) + ")";
+        ctx.beginPath(); ctx.moveTo(rx, 0); ctx.lineTo(rx + 70, 0); ctx.lineTo(rx - 40, H); ctx.lineTo(rx - 130, H); ctx.fill();
+      }
+    }
+    var r = 70 * z * k, g = ctx.createRadialGradient(px, py, 0, px, py, r);
+    g.addColorStop(0, "rgba(255,230,150,0)"); g.addColorStop(0.3, "rgba(255,220,140,.32)"); g.addColorStop(0.6, "rgba(255,170,80,.16)"); g.addColorStop(1, "rgba(255,150,60,0)");   // anillo: MC se sigue viendo
+    ctx.fillStyle = g; ctx.fillRect(px - r, py - r, r * 2, r * 2);
+    for (i = 0; i < 16; i++) {
+      var f = ((t / 1400 + ruido1(i * 7)) % 1), sx = px + (ruido1(i) - 0.5) * 44 * z + Math.sin(t / 300 + i) * 4, sy = py + 18 * z - f * 70 * z;
+      ctx.fillStyle = "rgba(255,240,180," + (1 - f).toFixed(2) + ")"; ctx.fillRect(Math.round(sx), Math.round(sy), 2 * z, 2 * z);
+    }
+    ctx.restore();
+  }
+
   function pie(ctx, sinReloj) {
     if (!sinReloj) reloj(ctx);
     var av = E.avisos && E.avisos[0];
@@ -907,10 +930,12 @@
       else {
         var al = Math.min(1, tr / 200, (av.ms - tr) / 400);
         ctx.save(); ctx.globalAlpha = al; ctx.font = "bold 14px 'Open Sans', sans-serif";
-        var w = ctx.measureText(av.texto).width + 28, x = W - w - 12, y = 12 + (Motor.reducirMovimiento ? 0 : Math.round(Math.max(0, 1 - tr / 250) * -10));
+        var txt = av.texto; while (ctx.measureText(txt).width > W - 80 && txt.length > 8) txt = txt.slice(0, -2);   // que nunca se salga del juego
+        if (txt !== av.texto) txt = txt.replace(/[ ,]*$/, "") + "…";
+        var w = ctx.measureText(txt).width + 28, x = W - w - 12, y = 12 + (Motor.reducirMovimiento ? 0 : Math.round(Math.max(0, 1 - tr / 250) * -10));
         ctx.fillStyle = "rgba(11,15,26,.88)"; ctx.fillRect(x, y, w, 30);
         ctx.fillStyle = "#f0cf7a"; ctx.fillRect(x, y, 4, 30);
-        ctx.fillStyle = "#f5f5f5"; ctx.textAlign = "left"; ctx.fillText(av.texto, x + 16, y + 20);
+        ctx.fillStyle = "#f5f5f5"; ctx.textAlign = "left"; ctx.fillText(txt, x + 16, y + 20);
         ctx.restore();
       }
     }

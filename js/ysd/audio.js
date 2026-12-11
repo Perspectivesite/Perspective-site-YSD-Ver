@@ -131,6 +131,13 @@
     if (p.a.readyState < 1 || t < d - lead) fijar2(p, d - lead);    // aún falta mucho: entra unos segundos antes del drop
   };
   function fijar2(p, t) { saltar(p, Math.max(0, t)); }
+  A.dropYa = function (nombre) {
+    A.musica(nombre);
+    var p = actual; if (!p || p.nombre !== nombre || !p.cfg || p.cfg.drop == null) return;
+    p.enDrop = false; p.libre = true;
+    var t = p.a.readyState >= 1 ? p.a.currentTime : 0;
+    if (t < p.cfg.drop) fijar(p, p.cfg.drop);
+  };
   A.actual = function () { return actual ? actual.nombre : null; };
   A.desentonada = function (on) {
     asegurar();

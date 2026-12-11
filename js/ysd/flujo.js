@@ -115,6 +115,7 @@
     if (Y.clima() === "lluvia" && (m === "camino" || m === "patio")) t = "lluvia";
     else if (m === "camino") t = "trafico";
     else if (m === "patio") t = "viento";
+    if (Mu.aura && (m === "camino" || m === "patio")) t = "viento";
     else if (m === "escuela") t = "murmullo";
     else if (m === "casa" && q.ruta === 2) t = "tele";
     Au.ambiente(t);
@@ -361,7 +362,7 @@
     var perdidos = tareasHoy(q).filter(function (t) { return !tareaHecha(q, t) && (todos || q.bloque > t.hasta); });
     perdidos.forEach(function (t) { q.hoy.tareas[t.id] = "perdida"; });
     if (perdidos.length) {
-      if (!todos && Mu.aviso) Mu.aviso("Se te pasó: " + perdidos.map(function (t) { return t.txt.replace(/ \(.*\)$/, "").toLowerCase(); }).join(", "), 4000);
+      if (!todos && Mu.aviso) Mu.aviso(perdidos.length > 2 ? "Se te pasaron " + perdidos.length + " pendientes" : "Se te pasó: " + perdidos.map(function (t) { return t.txt.replace(/ \(.*\)$/, "").toLowerCase(); }).join(", "), 4000);
       if (!F.enEvento && !Mu.bloq) { F.montar(); if (!D.activo()) F.recordar(); }
     }
     return perdidos;
@@ -503,7 +504,7 @@
 
   F.iniciarDia = function (d) {
     var q = s();
-    q.dia = d; q.bloque = 0; q.momento = null;
+    q.dia = d; q.bloque = 0; q.momento = null; Mu.aura = false;
     q.hoy = { desc: {}, ayudado: {}, hablado: {}, rec: false, sec: {}, msgs: {}, evento: null, nuevos: 0, malo: 0, bueno: 0, salida: 0, tareas: {}, inv: {} };
     if (d === 3) q.hoy.evento = { id: "recaida_d3", hecho: false };
     else if (d === q.diaRec) q.hoy.evento = { id: "recaida_a", hecho: false };
@@ -993,6 +994,21 @@
     // moverse entre salas de un mismo lugar (cuarto, pasillo, cocina) no gasta tiempo; cambiar de lugar sí
     // (cambiar de lugar ya no gasta tiempo: el tiempo pasa al cumplir los pendientes del día y al hablar, descansar o salir con amigos)
   };
+
+  /* ====================== Aura ====================== */
+  F.auraDisponible = function () { var q = s(); return !!(q && q.fase === "acto2" && q.hoy && q.contUsadas && q.contUsadas.sunset === q.dia); };
+  F.aura = function () {
+    var q = s(); if (!F.auraDisponible() || Mu.bloq || Mu.modo || D.activo()) return false;
+    Mu.aura = !Mu.aura;
+    if (Mu.aura) { Au.dropYa("sunset"); F.sigue = { pista: "sunset", dia: q.dia }; }
+    F.audioAmbiente();
+    return true;
+  };
+  document.addEventListener("keydown", function (ev) {
+    if ((ev.key === "p" || ev.key === "P") && !ev.repeat && Y.canvas && Y.canvas.offsetParent && !/^(INPUT|TEXTAREA|SELECT)$/.test((ev.target && ev.target.tagName) || "")) {
+      if (F.aura()) ev.preventDefault();
+    }
+  });
 
   /* ====================== Trucos (como los de GTA) ====================== */
   // Se escriben con el teclado mientras juegas, sin espacios (p. ej. «sunset»). Mientras escribes un código, la C y la M
