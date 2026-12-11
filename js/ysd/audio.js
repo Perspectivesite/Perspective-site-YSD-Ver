@@ -191,6 +191,7 @@
     if (!S.sfxOn || !S.ctx) { return; }
     switch (n) {
       case "alarma": for (var i = 0; i < 6; i++) S.tono(i % 2 ? 880 : 740, 0.12, "square", 0.12, i * 0.2); break;
+      case "notificacion": S.tono(988, 0.09, "sine", 0.3, 0); S.tono(1319, 0.18, "sine", 0.3, 0.1); S.tono(988, 0.09, "sine", 0.25, 0.55); S.tono(1319, 0.18, "sine", 0.25, 0.65); break;
       case "mensaje": S.tono(880, 0.08, "triangle", 0.18, 0); S.tono(1175, 0.12, "triangle", 0.18, 0.09); break;
       case "timbre": S.tono(660, 0.35, "sine", 0.2, 0); S.tono(523, 0.5, "sine", 0.2, 0.35); break;
       case "paso": S.tono(90 + Math.random() * 30, 0.04, "triangle", 0.1); break;

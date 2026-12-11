@@ -20,7 +20,7 @@
       if (!q.hoy.msgs[m.id]) { q.hoy.msgs[m.id] = { e: "nuevo" }; n++; }
     });
     q.hoy.nuevos = Cel.mensajes().length;
-    if (n && !callado) Au.sfx("mensaje");
+    if (n && !callado) { Au.sfx("notificacion"); if (Mu.aviso) Mu.aviso("Nuevo mensaje en el celular  ·  C", 5000); }
     if (Y.UI) Y.UI.hud();
   };
   Cel.sinLeer = function () { return Cel.mensajes().filter(function (m) { return q().hoy.msgs[m.id].e === "nuevo"; }).length; };

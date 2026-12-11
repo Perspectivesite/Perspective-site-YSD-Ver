@@ -173,10 +173,51 @@
     Mu.ponerNpc({ id: id, mapa: mapa, anc: anc, sprite: p.sprite, tipo: p.tipo || "2f", quien: p.quien, texto: [], persona: id });
   }
 
+  // Gente que tiene que estar ahí para que la escena tenga sentido (si alguien habla o se ríe, que se vea).
+  function extra(id, mapa, anc, def, dx) {
+    var p = Mu.anc(mapa, anc);
+    Mu.ponerNpc(Object.assign({ id: id, mapa: mapa, x: p.x + (dx || 0), y: p.y, tipo: "2f", col: false }, def));
+  }
+  var GENTE = {
+    maestra: { sprite: "maestra", quien: "Maestra", texto: ["La maestra revisa unas hojas."] },
+    grupo: { sprite: "comp_a", tipo: "grupo", quien: "Compañeros", texto: ["Platican entre ellos. No voltean."] },
+    comp: { sprite: "comp_c", quien: "Compañero", texto: ["Está copiando la tarea de alguien."] },
+    mama: { sprite: "mama", quien: "Mamá", texto: ["Mamá está en lo suyo."] },
+    papa: { sprite: "papa", quien: "Papá", texto: ["Papá ve el celular."] },
+    iker: { sprite: "iker", tipo: "walk", quien: "Iker", texto: ["Iker se ríe de algo con los demás."] }
+  };
+  function salon(sinMaestra) {
+    if (!sinMaestra && !Mu.npc("maestra")) extra("x_maestra", "escuela", "maestra", GENTE.maestra);
+    if (!Mu.npc("grupo")) extra("x_grupo", "escuela", "salon_fondo", GENTE.grupo);
+    extra("x_comp", "escuela", "comedor", GENTE.comp, 1);
+  }
+  // por escena del acto 1 (beat o momento de la ruta)
+  var POBLAR = {
+    cal4: function () { salon(true); }, cal5: function () { salon(); },
+    r1_m1: function () { salon(); },
+    r2_m1: function () { extra("x_mama", "casa", "mama", GENTE.mama); extra("x_papa", "casa", "papa", GENTE.papa); },
+    r2_m2: function () { extra("x_mama", "casa", "mama", GENTE.mama); },
+    r3_m1: function () { extra("x_iker", "patio", "banca2", GENTE.iker); extra("x_grupo", "patio", "grupo", GENTE.grupo); },
+    r3_m2: function () { extra("x_grupo", "patio", "grupo", GENTE.grupo); extra("x_comp", "patio", "cumple", GENTE.comp, 1); },
+    r4_m1: function () { extra("x_maestra", "escuela", "salon_puerta", GENTE.maestra, 1); },
+    r4_m2: function () { salon(true); }
+  };
+
+  // Iker te acompaña en el camino si caminaron juntos (cal2_b); si no, se queda donde lo dejaste.
+  function acompanante(q) {
+    if (q.paso !== 2 || q.fase !== "acto1" || Mu.lugar() === "escuela") return;
+    var eleccion = q.hist[1];
+    if (eleccion === "disimula") {
+      Mu.ponerNpc({ id: "iker_sigue", mapa: Mu.E.mapa, x: (Mu.E.x - 16) / 32, y: Mu.E.y / 32 - 1, sprite: "iker", tipo: "walk", quien: "Iker", col: false,
+        texto: ["Iker camina a tu lado. Te cuenta de un video que vio anoche.", "Tú asientes en las partes que toca."] });
+      Mu.seguir("iker_sigue");
+    } else extra("iker_queda", "camino", "iker", { sprite: "iker", tipo: "walk", quien: "Iker", texto: eleccion === "evita" ? ["Iker sigue ahí, con la mano a medio bajar."] : ["Iker se quedó atrás, viendo su celular."] });
+  }
+
   // Coloca NPC, zonas y marcador según el estado. Se llama al empezar un paso o un día y al cargar una partida.
   F.montar = function () {
     var q = s();
-    Mu.limpiarNpcs(); Mu.limpiarZonas(); Mu.objetivo = null;
+    Mu.limpiarNpcs(); Mu.limpiarZonas(); Mu.objetivo = null; Mu.dejarDeSeguir();
     figurantes();
     if (q.fase === "acto1") {
       var b = lista()[q.paso];
@@ -184,22 +225,26 @@
       if (b.hora) q.horaForzada = b.hora;
       if (b.npc) poner(b.npc, b.mapa, b.anc);
       Mu.objetivo = { mapa: b.mapa, anc: b.anc, texto: b.txt };
-      Mu.zona("beat", b.mapa, b.anc, 2, function () { F.dispararBeat(b); });
+      Mu.zona("beat", b.mapa, b.anc, 1, function () { F.dispararBeat(b); });
       if (q.ruta) Mu.ponerNpc({ id: "mama_dec", mapa: "casa", anc: "mama", sprite: "mama", tipo: "2f", quien: "Mamá", texto: ["¿Todo bien, MC?"], persona: "mama" });
       else Mu.ponerNpc({ id: "mama_dec", mapa: "casa", anc: "mama", sprite: "mama", tipo: "2f", quien: "Mamá", texto: ["Apúrate, que se te hace tarde."], persona: "mama" });
       if (b.npc === "mama") Mu.quitarNpc("mama_dec");
+      var pob = POBLAR[b.id] || POBLAR["r" + q.ruta + "_" + b.id];
+      if (pob) pob();
+      acompanante(q);
     } else if (q.fase === "acto2") {
       (PUESTOS[q.ruta] || []).forEach(function (pu) { poner(pu[0], pu[1], pu[2]); });
+      if (F.hora() !== "noche") salon();                 // de día el salón tiene gente
       var ev = q.hoy && q.hoy.evento, t = q.hoy ? F.tareaActual() : null;
       if (t) {
         Mu.objetivo = t.objetivo;
-        if (t.mapa) Mu.zona("tarea", t.mapa, t.anc, 2, function () { F.hacerTarea(t); });
+        if (t.mapa) Mu.zona("tarea", t.mapa, t.anc, 1, function () { F.hacerTarea(t); });
       } else if (q.hoy) Mu.objetivo = { mapa: "casa", anc: "cama", texto: "Ir a dormir (tu cama)" };
       else Mu.objetivo = null;
       if (ev && !ev.hecho) {
         var lug = EVENTOS[q.ruta][ev.id === "recaida_d3" ? "d3" : "a"];
         if (!t || q.bloque >= 4) Mu.objetivo = { mapa: lug[0], anc: lug[1], texto: "Algo está pasando" };
-        Mu.zona("evento", lug[0], lug[1], 2, function () { F.eventoRecaida(false); });
+        Mu.zona("evento", lug[0], lug[1], 1, function () { F.eventoRecaida(false); });
       }
     }
     F.refrescar();
@@ -739,6 +784,10 @@
   Mu.enMapa = function (nombre, previo) {
     var q = s(); if (!q) return;
     F.audioAmbiente();
+    if (Mu.seguidor === "iker_sigue" && Mu.lugar(nombre) === "escuela") {
+      Mu.quitarNpc("iker_sigue"); Mu.dejarDeSeguir();
+      F.decirBreve("Iker", ["Bueno, te veo en el salón. Voy por un jugo."]);
+    }
     // moverse entre salas de un mismo lugar (cuarto, pasillo, cocina) no gasta tiempo; cambiar de lugar sí
     // (cambiar de lugar ya no gasta tiempo: el tiempo pasa al cumplir los pendientes del día y al hablar, descansar o salir con amigos)
   };

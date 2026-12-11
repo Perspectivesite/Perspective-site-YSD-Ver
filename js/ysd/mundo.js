@@ -304,12 +304,15 @@
   function zonas() {
     var px = E.x, py = E.y - 4;
     (M.puertas || []).forEach(function (p) { if (dentro(p, px, py) && !E.trans) { if (Mu.alPuerta) Mu.alPuerta(p); else Mu.ir(p.a, p.tx, p.ty, p.dir); } });
-    Mu.zonas.slice().forEach(function (z) {
+    // una sola zona por cuadro (dos diálogos a la vez dejaban el juego trabado); el evento va antes que el pendiente
+    var orden = Mu.zonas.slice().sort(function (a, b) { return (b.id === "evento") - (a.id === "evento"); }), disparo = null;
+    orden.forEach(function (z) {
       if (z.mapa !== E.mapa) return;
       var d = dentro(z, px, py);
-      if (d && !z.dentro) { z.dentro = true; if (z.una) Mu.quitarZona(z.id); z.fn(z); }
+      if (d && !z.dentro && !disparo) { z.dentro = true; disparo = z; }
       else if (!d) z.dentro = false;
     });
+    if (disparo) { if (disparo.una) Mu.quitarZona(disparo.id); disparo.fn(disparo); }
   }
 
   var PISOS = { 2: "baldosa", 29: "baldosa", 36: "baldosa", 42: "baldosa", 19: "pasto", 20: "calle", 25: "calle", 26: "calle" };   // el resto (madera, alfombra) usa el paso normal
@@ -322,6 +325,7 @@
     if (Mu.modo) { if (Mu.modo.actualizar) Mu.modo.actualizar(dt); return; }
     if (!M) return;
     moverNpcs(dt);
+    moverSeguidor(dt);
     if (Mu.bloq || E.trans || Y.modal || Mu.cargando) { E.mov = false; return; }
     var vx = (teclas.d ? 1 : 0) - (teclas.i ? 1 : 0), vy = (teclas.b ? 1 : 0) - (teclas.u ? 1 : 0);
     E.mov = !!(vx || vy);
@@ -334,6 +338,33 @@
     if (tPaso > 330) { tPaso = 0; Y.Audio.sfx(sonidoPaso()); }
     zonas();
   }
+
+  /* ---------- Acompañante (como en Deltarune: camina detrás de ti) ---------- */
+  var rastro = [];
+  Mu.seguidor = null;
+  Mu.seguir = function (id) { Mu.seguidor = id; rastro = []; };
+  Mu.dejarDeSeguir = function () { Mu.seguidor = null; rastro = []; };
+  function moverSeguidor(dt) {
+    var n = Mu.seguidor && Mu.npc(Mu.seguidor); if (!n) return;
+    if (n.mapa !== E.mapa) {                        // cambió de sala: aparece contigo
+      n.mapa = E.mapa; rastro = []; n.x = (E.x - 16) / T; n.y = E.y / T - 1; n.dir = E.dir;
+    }
+    var u = rastro[rastro.length - 1];
+    if (E.mov && (!u || Math.abs(u[0] - E.x) + Math.abs(u[1] - E.y) >= 2)) rastro.push([E.x, E.y, E.dir]);
+    if (rastro.length > 80) rastro.shift();
+    var acum = 0, i = rastro.length - 1, objetivo = null;
+    for (; i > 0; i--) { acum += Math.abs(rastro[i][0] - rastro[i - 1][0]) + Math.abs(rastro[i][1] - rastro[i - 1][1]); if (acum >= 34) { objetivo = rastro[i - 1]; break; } }
+    n.andando = false;
+    if (objetivo) {
+      var nx = (objetivo[0] - 16) / T, ny = objetivo[1] / T - 1;
+      n.andando = Math.abs(nx - n.x) + Math.abs(ny - n.y) > 0.01;
+      n.x = nx; n.y = ny; n.dir = objetivo[2];
+      rastro.splice(0, i - 1);
+    }
+    if (n.andando) n.anim = (n.anim || 0) + dt;
+  }
+  // Aviso corto arriba a la derecha (p. ej. «Nuevo mensaje»).
+  Mu.aviso = function (texto, ms) { E.aviso = { texto: texto, t0: performance.now(), ms: ms || 4000 }; };
 
   function camara() {
     var mw = PW, mh = PH, z = marco();
@@ -363,7 +394,7 @@
     var px = Math.round(n.x * T - cam.x), py = Math.round((n.y + 1) * T - 46 - cam.y);
     if (n.tipo === "walk") {
       var s = sprite("ysd_per_" + n.sprite + "_walk"); if (!s) return;
-      var q = cuadroWalk(s.img, n.dir, n.mv || n.patrulla && n.anim, n.anim / 130);
+      var q = cuadroWalk(s.img, n.dir, n.mv || n.patrulla && n.anim || n.andando, n.anim / 130);
       if (q.flip) { ctx.save(); ctx.translate(px + 32, py); ctx.scale(-1, 1); ctx.drawImage(s.img, q.c * 32, q.f * 48, 32, 48, 0, 0, 32, 48); ctx.restore(); }
       else ctx.drawImage(s.img, q.c * 32, q.f * 48, 32, 48, px, py, 32, 48);
       return;
@@ -551,6 +582,20 @@
   }
 
   function pie(ctx) {
+    var av = E.aviso;
+    if (av) {
+      var tr = performance.now() - av.t0;
+      if (tr > av.ms) E.aviso = null;
+      else {
+        var al = Math.min(1, tr / 200, (av.ms - tr) / 400);
+        ctx.save(); ctx.globalAlpha = al; ctx.font = "bold 14px 'Open Sans', sans-serif";
+        var w = ctx.measureText(av.texto).width + 28, x = W - w - 12, y = 12 + (Motor.reducirMovimiento ? 0 : Math.round(Math.max(0, 1 - tr / 250) * -10));
+        ctx.fillStyle = "rgba(11,15,26,.88)"; ctx.fillRect(x, y, w, 30);
+        ctx.fillStyle = "#f0cf7a"; ctx.fillRect(x, y, 4, 30);
+        ctx.fillStyle = "#f5f5f5"; ctx.textAlign = "left"; ctx.fillText(av.texto, x + 16, y + 20);
+        ctx.restore();
+      }
+    }
     if (E.fade > 0) { ctx.fillStyle = "rgba(11,15,26," + E.fade + ")"; ctx.fillRect(0, 0, W, H); }
     if (E.rot) {
       ctx.fillStyle = "rgba(11,15,26," + Math.min(1, E.rot.a) + ")"; if (E.rot.negro) ctx.fillRect(0, 0, W, H);

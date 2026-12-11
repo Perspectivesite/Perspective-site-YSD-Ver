@@ -54,6 +54,7 @@
   // opc.pausa: muestra siempre el botón de pausa (eventos sensibles).
   D.correr = function (id, fin, opc) {
     if (!G.nodos[id]) { console.warn("nodo inexistente", id); if (fin) fin("falta"); return; }
+    if (R) { var a = arguments, t = setInterval(function () { if (!R) { clearInterval(t); D.correr.apply(null, a); } }, 120); return; }   // no pisar el diálogo en curso
     R = { id: id, ops: G.nodos[id], pc: 0, fin: fin, opc: opc || {}, vistas: 0 };
     Mu.bloq++; Y.Audio.bajar(true);
     paso();
