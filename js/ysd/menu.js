@@ -55,8 +55,11 @@
       (corto ? "" : "<br>También puedes hablar con una persona adulta de confianza, con la orientación de tu escuela o con un servicio de salud.") + "</div>";
   };
 
-  function mostrarPantalla(html) {
+  // Todas las pantallas (aviso, título, logros, tarjetas, opciones, ayuda) se ven dentro de la misma caja negra del tamaño del
+  // juego, como si fueran parte de él (clase: es-portada / es-aviso para las que ocupan toda la caja).
+  function mostrarPantalla(html, clase) {
     stage.hidden = true; panel.hidden = true; pantalla.hidden = false; pantalla.innerHTML = html;
+    pantalla.className = "ysd-pantalla" + (clase ? " " + clase : ""); pantalla.scrollTop = 0;
     var f = pantalla.querySelector("[data-foco]") || pantalla.querySelector("button, a");
     if (f) { f.setAttribute("tabindex", "-1"); f.focus({ preventScroll: true }); }
     area.scrollIntoView({ block: "start", behavior: "auto" });
@@ -156,7 +159,7 @@
     mostrarPantalla('<div class="ysd-aviso"><p class="ysd-aviso-eti" style="animation-delay:0s">Aviso de contenido</p>' + lineas +
       '<div class="ysd-aviso-pie" style="animation-delay:' + tarde + 's"><div class="ysd-aviso-ayuda">' + UI.recursosHTML(false) + "</div>" +
       '<label class="g-check"><input type="checkbox" id="ysd-omitir"' + (Est.cfg.omitir ? " checked" : "") + "><span>Omitir las escenas sensibles (se puede cambiar en Opciones)</span></label>" +
-      '<button class="g-btn" data-a="ok" data-foco>Entiendo, continuar</button></div></div>');
+      '<button class="g-btn" data-a="ok" data-foco>Entiendo, continuar</button> <span class="ysd-tecla">o pulsa Z / Enter</span></div></div>', "es-aviso");
     function seguir() {
       Est.cfg.omitir = document.getElementById("ysd-omitir").checked; Est.cfg.aviso = true; Est.guardarCfg();
       pantalla.onkeydown = null;
@@ -178,8 +181,8 @@
       '<div class="ysd-portada-menu"><h2 class="ysd-logo">¿Y si se descubre <br>todo?</h2>' +
       '<p class="ysd-lema">Vivir la depresión desde adentro.</p><ul>' +
       (hay ? op("cont", "Continuar", true) : "") + op("nueva", "Nueva partida", !hay) + op("logros", "Logros") + op("tarjetas", "Archivo de tarjetas") +
-      op("opciones", "Opciones") + op("aviso", "Aviso de contenido") + op("recursos", "Ayuda real") + "</ul></div></div>" +
-      '<p class="g-sub ysd-portada-pie">Teclado: flechas, Z, X para correr, C celular, M menú · En celular: controles en pantalla.</p>');
+      op("opciones", "Opciones") + op("aviso", "Aviso de contenido") + op("recursos", "Ayuda real") + "</ul></div>" +
+      '<p class="ysd-portada-pie">Menú: flechas y Z / Enter · Juego: flechas, Z, X correr, C celular, M menú</p></div>', "es-portada");
     pantalla.onclick = function (ev) {
       var b = ev.target.closest("[data-a]"); if (!b) return;
       S.iniciar();
@@ -190,7 +193,27 @@
     };
   };
 
-  function volverBtn(f) { return '<p><button class="g-btn" data-a="volver">Volver</button></p>'; }
+  function volverBtn(f) { return '<p class="ysd-volver"><button class="g-btn" data-a="volver">Volver</button> <span class="ysd-tecla">o pulsa X / Esc</span></p>'; }
+
+  // Teclado en las pantallas (también en pantalla completa, aunque el foco se haya perdido): flechas para elegir (o para bajar
+  // y subir si solo hay «Volver»), Z / Enter para entrar, X / Esc / Retroceso para volver.
+  document.addEventListener("keydown", function (ev) {
+    if (pantalla.hidden || ev.defaultPrevented || ev.ctrlKey || ev.altKey || ev.metaKey) return;
+    var k = ev.key, act = document.activeElement, dentro = act && pantalla.contains(act);
+    var bs = [].slice.call(pantalla.querySelectorAll("button, a[href], input")).filter(function (b) { return b.offsetParent && !b.disabled; });
+    if (k === "ArrowDown" || k === "ArrowUp") {
+      var d = k === "ArrowDown" ? 1 : -1, i = bs.indexOf(act);
+      ev.preventDefault();
+      if (bs.length <= 1) return pantalla.scrollBy({ top: d * 90 });
+      var n = bs[i < 0 ? (d > 0 ? 0 : bs.length - 1) : (i + d + bs.length) % bs.length];
+      n.focus({ preventScroll: true }); n.scrollIntoView({ block: "nearest" });
+    } else if (k === "z" || k === "Z" || ((k === "Enter" || k === " ") && !dentro)) {
+      var b = dentro && act.matches("button, a[href]") ? act : pantalla.querySelector("[data-foco]:is(button, a)") || bs.filter(function (x) { return x.tagName === "BUTTON"; })[0];
+      if (b) { ev.preventDefault(); b.click(); }
+    } else if (k === "x" || k === "X" || k === "Escape" || k === "Backspace") {
+      var v = pantalla.querySelector('[data-a="volver"]'); if (v) { ev.preventDefault(); v.click(); }
+    }
+  });
 
   UI.recursos = function (volver) {
     mostrarPantalla('<h2 data-foco>Ayuda real</h2><div class="g-callout">' + UI.recursosHTML(false) + "</div>" +
