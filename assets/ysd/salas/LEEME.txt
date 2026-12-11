@@ -1,0 +1,3 @@
+Aquí van las salas pintadas: <sala>.png, <sala>_sobre.png (opcional) y <sala>_col.png (colisión).
+Después de copiar o cambiar algo, corre:  python3 tools/salas_a_js.py
+Más detalles en docs/salas-ysd.md

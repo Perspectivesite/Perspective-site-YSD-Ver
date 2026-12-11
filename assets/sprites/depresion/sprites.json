@@ -1,0 +1,200 @@
+[
+ {
+  "file": "dep_ret_personaje_neutro_1f.png",
+  "w": 32,
+  "h": 32,
+  "frames": 1,
+  "fw": 32,
+  "fh": 32,
+  "desc": "Retrato del personaje ficticio: neutro"
+ },
+ {
+  "file": "dep_ret_personaje_triste_1f.png",
+  "w": 32,
+  "h": 32,
+  "frames": 1,
+  "fw": 32,
+  "fh": 32,
+  "desc": "Retrato del personaje ficticio: triste"
+ },
+ {
+  "file": "dep_ret_personaje_cansado_1f.png",
+  "w": 32,
+  "h": 32,
+  "frames": 1,
+  "fw": 32,
+  "fh": 32,
+  "desc": "Retrato del personaje ficticio: cansado"
+ },
+ {
+  "file": "dep_ret_personaje_escuchado_1f.png",
+  "w": 32,
+  "h": 32,
+  "frames": 1,
+  "fw": 32,
+  "fh": 32,
+  "desc": "Retrato del personaje ficticio: se siente escuchado"
+ },
+ {
+  "file": "dep_ret_personaje_esperanzado_1f.png",
+  "w": 32,
+  "h": 32,
+  "frames": 1,
+  "fw": 32,
+  "fh": 32,
+  "desc": "Retrato del personaje ficticio: esperanzado"
+ },
+ {
+  "file": "dep_ret_profesional_neutro_1f.png",
+  "w": 32,
+  "h": 32,
+  "frames": 1,
+  "fw": 32,
+  "fh": 32,
+  "desc": "Retrato del profesional de apoyo: neutro"
+ },
+ {
+  "file": "dep_ret_profesional_amable_1f.png",
+  "w": 32,
+  "h": 32,
+  "frames": 1,
+  "fw": 32,
+  "fh": 32,
+  "desc": "Retrato del profesional de apoyo: amable"
+ },
+ {
+  "file": "dep_per_personaje_pie_2f.png",
+  "w": 32,
+  "h": 24,
+  "frames": 2,
+  "fw": 16,
+  "fh": 24,
+  "desc": "Personaje ficticio de pie (cabeza algo baja)"
+ },
+ {
+  "file": "dep_per_personaje_sentado_2f.png",
+  "w": 32,
+  "h": 24,
+  "frames": 2,
+  "fw": 16,
+  "fh": 24,
+  "desc": "Personaje ficticio sentado"
+ },
+ {
+  "file": "dep_per_jugador_pie_2f.png",
+  "w": 32,
+  "h": 24,
+  "frames": 2,
+  "fw": 16,
+  "fh": 24,
+  "desc": "Jugador (silueta) de pie"
+ },
+ {
+  "file": "dep_per_jugador_sentado_2f.png",
+  "w": 32,
+  "h": 24,
+  "frames": 2,
+  "fw": 16,
+  "fh": 24,
+  "desc": "Jugador (silueta) sentado"
+ },
+ {
+  "file": "dep_ventana_lluvia_2f.png",
+  "w": 64,
+  "h": 32,
+  "frames": 2,
+  "fw": 32,
+  "fh": 32,
+  "desc": "Ventana con lluvia"
+ },
+ {
+  "file": "dep_obj_telefono_2f.png",
+  "w": 32,
+  "h": 16,
+  "frames": 2,
+  "fw": 16,
+  "fh": 16,
+  "desc": "Teléfono: apagado / con notificación"
+ },
+ {
+  "file": "dep_obj_taza_1f.png",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "fw": 16,
+  "fh": 16,
+  "desc": "Taza"
+ },
+ {
+  "file": "dep_mueble_cama_1f.png",
+  "w": 48,
+  "h": 24,
+  "frames": 1,
+  "fw": 48,
+  "fh": 24,
+  "desc": "Cama"
+ },
+ {
+  "file": "dep_mueble_banca_1f.png",
+  "w": 48,
+  "h": 24,
+  "frames": 1,
+  "fw": 48,
+  "fh": 24,
+  "desc": "Banca de parque"
+ },
+ {
+  "file": "dep_fondo_habitacion_dia_1f.png",
+  "w": 256,
+  "h": 144,
+  "frames": 1,
+  "fw": 256,
+  "fh": 144,
+  "desc": "Fondo: habitación de día (la ventana va aparte)"
+ },
+ {
+  "file": "dep_fondo_habitacion_noche_1f.png",
+  "w": 256,
+  "h": 144,
+  "frames": 1,
+  "fw": 256,
+  "fh": 144,
+  "desc": "Fondo: habitación de noche"
+ },
+ {
+  "file": "dep_fondo_parque_1f.png",
+  "w": 256,
+  "h": 144,
+  "frames": 1,
+  "fw": 256,
+  "fh": 144,
+  "desc": "Fondo: parque (la banca va aparte)"
+ },
+ {
+  "file": "dep_fondo_cafeteria_1f.png",
+  "w": 256,
+  "h": 144,
+  "frames": 1,
+  "fw": 256,
+  "fh": 144,
+  "desc": "Fondo: cafetería"
+ },
+ {
+  "file": "dep_marco_oscuro_1f.png",
+  "w": 256,
+  "h": 144,
+  "frames": 1,
+  "fw": 256,
+  "fh": 144,
+  "desc": "Marco oscuro (momento feo)"
+ },
+ {
+  "file": "dep_marco_calido_1f.png",
+  "w": 256,
+  "h": 144,
+  "frames": 1,
+  "fw": 256,
+  "fh": 144,
+  "desc": "Marco cálido (momento bueno)"
+ }
+]

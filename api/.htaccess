@@ -1,0 +1,4 @@
+# Nadie debe poder leer la configuración con la contraseña de MySQL
+<Files "config.php">
+  Require all denied
+</Files>

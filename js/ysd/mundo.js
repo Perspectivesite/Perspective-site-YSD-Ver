@@ -1,0 +1,572 @@
+// «¿Y si se descubre todo?»: el mundo en 2D (640x360), al estilo Undertale / Deltarune.
+// El mundo son SALAS. Cada sala es una imagen pintada (assets/ysd/salas/<id>.png, y <id>_sobre.png para lo que va encima del personaje)
+// con su propio tamaño; se carga entera al entrar y se libera al irse. Si una sala aún no tiene imagen, se dibuja con tiles (boceto).
+// La colisión sale de una máscara pintada (<id>_col.png, convertida a rejilla de 8 px por tools/salas_a_js.py) o, sin ella, de los tiles.
+// Los puntos del guion (anclas), puertas, eventos y NPC se colocan en tiles de 32 px (admiten decimales) dentro de cada sala.
+// Caminar, cámara, NPC, zonas que disparan escenas, marcador de objetivo, tintes por hora/clima/ruta y los modos que toman el lienzo.
+(function () {
+  "use strict";
+  var Y = window.YSD = window.YSD || {}, D = window.YSD_DATOS, Mu = Y.Mundo = {};
+  var T = 32, W = 640, H = 360, VEL = 96, CORRER = 1.7;
+  var VW = W, VH = H;            // lo que se ve del mundo (W/zoom x H/zoom). La cámara sigue al personaje dentro de ese marco.
+  // Zoom de la cámara: 1 = se ve mucho, 2 = muy cerca. Se elige en Opciones (Est.cfg.zoom); salas con M.zoom propio lo ignoran.
+  function zoom() { var z = M && M.zoom || (Y.Est && Y.Est.cfg && Y.Est.cfg.zoom); return z >= 1 && z <= 2 ? z : 1.5; }
+  // Como Undertale: una sala que casi cabe en pantalla se muestra entera y quieta (se aleja un poco, hasta 20%); las grandes siguen al personaje.
+  function marco() {
+    var z = zoom(), fit = PW && PH ? Math.min(W / PW, H / PH) : 0;
+    if (!(M && M.zoom) && fit >= 1 && fit < z && fit >= z * 0.8) z = fit;
+    VW = W / z; VH = H / z; return z;
+  }
+  var DIRS = [[0, 1], [-1, 0], [1, 0], [0, -1]];            // abajo, izquierda, derecha, arriba
+  var PASOS = [0, 1, 2, 1];
+  var SOLIDOS = {};
+  D.solidos.forEach(function (i) { SOLIDOS[i] = 1; });
+  Mu.T = T; Mu.W = W; Mu.H = H;
+
+  var E = Mu.E = { mapa: null, x: 0, y: 0, dir: 0, t: 0, mov: false, fade: 0, trans: false, rot: null, paso: 0, resp: 0 };
+  var M = null, teclas = {};
+  var PW = 0, PH = 0;            // tamaño de la sala actual en píxeles
+  var SALAS = window.YSD_SALAS || {};   // salas con arte pintado (lo escribe tools/salas_a_js.py)
+  var imgs = {}, tokenCarga = 0, esperando = [];
+  Mu.cargando = false;
+
+  // Ajustes de colocación hechos con el editor (js/ysd/ajustes.js): puntos del guion, puertas, eventos e inicio de cada sala.
+  Mu.aplicarAjustes = function (aj) {
+    Object.keys(aj || {}).forEach(function (id) {
+      var m = D.mapas[id], a = aj[id]; if (!m) return;
+      if (a.anclas) Object.keys(a.anclas).forEach(function (k) { m.anclas[k] = a.anclas[k]; });
+      ["puertas", "eventos"].forEach(function (k) { if (a[k]) m[k] = a[k]; });
+      if (a.inicio) m.inicio = a.inicio;
+    });
+  };
+  Mu.aplicarAjustes(window.YSD_AJUSTES);
+  Mu.bloq = 0;                 // mientras sea > 0 no se camina ni se interactúa (diálogo, menú, escena)
+  Mu.npcs = []; Mu.zonas = []; Mu.objetivo = null; Mu.modo = null;
+
+  // Globos de emoción sobre la cabeza (!, ?, enojo…). assets/ysd/ysd_emotes.png: 2 cuadros de 24x24 por emote, un emote por fila, en este orden.
+  var EMOTES = ["exclamacion", "interrogacion", "enojo", "gota", "idea", "puntos", "corazon", "zzz", "musica", "brillo"];
+  Mu.EMOTES = EMOTES; Mu.emotes = [];
+  // quien: "mc" o el id de un personaje de la sala. Solo se muestran si el jugador no los apagó en Opciones y la carga no es alta
+  // (son para escenas ligeras: el guion además los limita a esas escenas, ver tools/guion_a_js.py).
+  Mu.emote = function (quien, tipo, ms) {
+    var i = EMOTES.indexOf(tipo), q = Y.s, cfg = Y.Est && Y.Est.cfg;
+    if (i < 0 || (cfg && cfg.emotes === false) || (q && q.carga >= 7)) return false;
+    Mu.emotes = Mu.emotes.filter(function (e) { return e.quien !== quien; });
+    Mu.emotes.push({ quien: quien, i: i, t0: performance.now(), ms: ms || 1600 });
+    return true;
+  };
+  Mu.amb = { hora: "manana", clima: "soleado", ruta: 0, estamina: 6, carga: 0, exterior: false };
+  Mu.mapa = function () { return M; };
+  Mu.tam = function () { return { w: PW, h: PH }; };
+  Mu.teclas = teclas;
+
+  var J = null, canvas = null;
+  Mu.init = function (juego, lienzo) { J = juego; canvas = lienzo; conectar(); };
+
+  /* ---------- Salas ---------- */
+  // Los «lugares» (casa, escuela, camino, patio) agrupan salas. El guion habla de lugar + punto; aquí se resuelve a la sala que lo tiene.
+  Mu.sala = function (mapa, anc) {
+    if (D.mapas[mapa]) return mapa;
+    var L = D.lugares[mapa] || [], i;
+    if (anc) for (i = 0; i < L.length; i++) if (D.mapas[L[i]].anclas[anc]) return L[i];
+    return L[0];
+  };
+  Mu.lugar = function (sala) { var m = D.mapas[Mu.sala(sala || E.mapa)]; return m ? m.lugar : null; };
+
+  function arte(id) { var S = SALAS[id]; return S && (S.fondo || S.detalle || S.sobre || S.col) ? S : null; }  // fondo = sala pintada entera; detalle/sobre = capas pintadas sobre el boceto de tiles
+  function url(id, suf) { return J.base + "salas/" + id + suf + ".png"; }
+  function pedir(id) {              // carga (una sola vez) las imágenes de una sala; nunca rechaza
+    var S = arte(id); if (!S) return Promise.resolve();
+    if (imgs[id]) return imgs[id].p;
+    var o = imgs[id] = { fondo: null, detalle: null, sobre: null };
+    function una(suf) { return new Promise(function (ok) { var im = new Image(); im.onload = function () { ok(im); }; im.onerror = function () { ok(null); }; im.src = url(id, suf); }); }
+    o.p = Promise.all([S.fondo ? una("") : null, S.detalle ? una("_detalle") : null, S.sobre ? una("_sobre") : null]).then(function (r) { o.fondo = r[0]; o.detalle = r[1]; o.sobre = r[2]; });
+    return o.p;
+  }
+  // Tras entrar: precarga las salas a las que dan las puertas y suelta las demás (una sala a la vez en memoria, más sus vecinas).
+  function vecinas(id) {
+    var v = {}; (D.mapas[id].puertas || []).forEach(function (p) { v[p.a] = 1; }); v[id] = 1;
+    Object.keys(v).forEach(pedir);
+    Object.keys(imgs).forEach(function (k) { if (!v[k]) delete imgs[k]; });
+  }
+  function pintarImagen(ctx, im, cam) {
+    if (!im) return;
+    var sx = Math.max(0, cam.x), dx = cam.x < 0 ? -cam.x : 0, sy = Math.max(0, cam.y), dy = cam.y < 0 ? -cam.y : 0;
+    var w = Math.min(im.width - sx, Math.ceil(VW) + 1 - dx), h = Math.min(im.height - sy, Math.ceil(VH) + 1 - dy);
+    if (w > 0 && h > 0) ctx.drawImage(im, sx, sy, w, h, dx, dy, w, h);
+  }
+  function fondoListo() { var o = imgs[E.mapa]; return !!(o && o.fondo); }
+  Mu.cuandoListo = function (cb) { if (!Mu.cargando) cb(); else esperando.push(cb); };
+
+  Mu.cargarMapa = function (nombre, tx, ty, dir) {
+    nombre = Mu.sala(nombre);
+    M = D.mapas[nombre]; E.mapa = nombre;
+    E.x = tx * T + T / 2; E.y = (ty + 1) * T; E.dir = dir == null ? 0 : dir; E.t = 0;
+    var S = arte(nombre);
+    PW = S && S.fondo && S.w ? S.w : M.w * T; PH = S && S.fondo && S.h ? S.h : M.h * T;
+    Mu.amb.exterior = M.lugar === "camino" || M.lugar === "patio";
+    Mu.zonas.forEach(function (z) { z.dentro = false; });
+    var tok = ++tokenCarga;
+    Mu.cargando = !!S;
+    pedir(nombre).then(function () {
+      if (tok !== tokenCarga) return;
+      Mu.cargando = false; vecinas(nombre);
+      var cbs = esperando; esperando = []; cbs.forEach(function (f) { f(); });
+    });
+  };
+
+  Mu.anc = function (mapa, nombre) { var sala = Mu.sala(mapa, nombre), a = D.mapas[sala].anclas[nombre]; return { x: a[0], y: a[1], mapa: sala }; };
+  Mu.irAAncla = function (mapa, nombre, dir) { var p = Mu.anc(mapa, nombre); Mu.teletransportar(p.mapa, p.x, p.y, dir == null ? 0 : dir); };
+
+  Mu.fundido = function (alNegro, ms, cb) {
+    var d0 = E.fade, d1 = alNegro ? 1 : 0;
+    J.tween(Motor.reducirMovimiento ? 1 : ms, function (p) { E.fade = d0 + (d1 - d0) * p; }, function () { E.fade = d1; if (cb) cb(); });
+  };
+
+  Mu.ir = function (nombre, tx, ty, dir, cb) {
+    if (E.trans) return;
+    var previo = E.mapa;
+    E.trans = true; teclas = Mu.teclas = {};
+    Y.Audio.sfx("puerta");
+    Mu.fundido(true, 180, function () {
+      Mu.cargarMapa(nombre, tx, ty, dir);
+      if (Y.sr) Y.sr.textContent = "Lugar: " + M.nombre;
+      Mu.cuandoListo(function () {      // el fundido a negro se queda hasta que la sala termina de cargar
+        Mu.fundido(false, 180, function () { E.trans = false; if (Mu.enMapa) Mu.enMapa(nombre, previo); if (cb) cb(); });
+      });
+    });
+  };
+
+  Mu.teletransportar = function (nombre, tx, ty, dir) { Mu.cargarMapa(nombre, tx, ty, dir); if (Mu.enMapa) Mu.enMapa(nombre, null); };
+
+  // Colisión en tiles (boceto) y en píxeles (máscara pintada de 8 px por celda).
+  function solido(tx, ty) {
+    var S = arte(E.mapa);
+    if (S && S.col) return solidoPx(tx * T + T / 2, ty * T + T / 2);
+    if (tx < 0 || ty < 0 || tx >= M.w || ty >= M.h) return true;
+    return !!(SOLIDOS[M.suelo[ty][tx]] || SOLIDOS[M.deco[ty][tx]]);
+  }
+  function solidoPx(px, py) {
+    if (px < 0 || py < 0 || px >= PW || py >= PH) return true;
+    var S = arte(E.mapa);
+    if (S && S.col) { var f = S.col[py >> 3]; return !f || f.charAt(px >> 3) === "1"; }
+    return solido(Math.floor(px / T), Math.floor(py / T));
+  }
+  Mu.solido = solido; Mu.solidoPx = solidoPx;
+
+  function npcsAqui() { return Mu.npcs.filter(function (n) { return n.mapa === E.mapa && !n.oculto; }); }
+  Mu.npcsAqui = npcsAqui;
+
+  function chocaNpc(x, y, n) {
+    var w = n.tipo === "grupo" ? 1.6 : 1, ox = n.tipo === "grupo" ? -0.3 : 0;
+    return x + 9 > (n.x + ox) * T + 4 && x - 9 < (n.x + ox + w) * T - 4 && y > n.y * T + 10 && y - 12 < (n.y + 1) * T;
+  }
+  // Los pies del personaje son un rectángulo de 18x12 centrado en (x, y). y es el borde inferior.
+  function libre(x, y) {
+    var S = arte(E.mapa), i, j;
+    if (S && S.col) {      // máscara pintada: se prueban puntos del rectángulo de los pies, a menos de 8 px entre sí
+      var xs = [x - 9, x - 3, x + 3, x + 8], ys = [y - 12, y - 6, y - 1];
+      for (i = 0; i < xs.length; i++) for (j = 0; j < ys.length; j++) if (solidoPx(Math.floor(xs[i]), Math.floor(ys[j]))) return false;
+    } else {
+      var tx0 = Math.floor((x - 9) / T), tx1 = Math.floor((x + 8) / T), ty0 = Math.floor((y - 12) / T), ty1 = Math.floor((y - 1) / T);
+      for (var ty = ty0; ty <= ty1; ty++) for (var tx = tx0; tx <= tx1; tx++) if (solido(tx, ty)) return false;
+    }
+    return !npcsAqui().some(function (n) { return n.col !== false && chocaNpc(x, y, n); });
+  }
+  function dentro(r, px, py) { return px >= r.x * T && px < (r.x + r.w) * T && py >= r.y * T && py < (r.y + r.h) * T; }
+
+  /* ---------- NPC ---------- */
+  // def: {id, mapa, anc:[nombre] | x,y, sprite, tipo: "2f" | "walk" | "grupo", quien, texto, col}
+  Mu.ponerNpc = function (def) {
+    Mu.quitarNpc(def.id);
+    var p = def.anc ? Mu.anc(def.mapa, def.anc) : { x: def.x, y: def.y, mapa: Mu.sala(def.mapa) };
+    var n = Object.assign({ tipo: "2f", dir: 0, quien: "", texto: [], x: p.x, y: p.y, anim: 0 }, def, { x: p.x, y: p.y, mapa: p.mapa });
+    Mu.npcs.push(n);
+    return n;
+  };
+  Mu.quitarNpc = function (id) { Mu.npcs = Mu.npcs.filter(function (n) { return n.id !== id; }); };
+  Mu.npc = function (id) { return Mu.npcs.filter(function (n) { return n.id === id; })[0] || null; };
+  Mu.limpiarNpcs = function () { Mu.npcs = []; };
+  Mu.mover = function (id, tx, ty, ms, cb) {
+    var n = Mu.npc(id); if (!n) { if (cb) cb(); return; }
+    var dx = tx - n.x, dy = ty - n.y;
+    n.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : (dy < 0 ? 3 : 0);
+    n.mv = { x0: n.x, y0: n.y, x1: tx, y1: ty, t: 0, dur: Motor.reducirMovimiento ? 1 : ms, cb: cb };
+  };
+
+  /* ---------- Zonas que disparan escenas ---------- */
+  // Rectángulo en tiles alrededor de un ancla del mapa. r = radio horizontal; el vertical es 1.
+  Mu.zona = function (id, mapa, anc, r, fn, una) {
+    var p = Mu.anc(mapa, anc);
+    Mu.zonas = Mu.zonas.filter(function (z) { return z.id !== id; });
+    Mu.zonas.push({ id: id, mapa: p.mapa, x: p.x - r, y: p.y - 1, w: 2 * r + 1, h: 3, fn: fn, una: una !== false, dentro: false });
+  };
+  Mu.quitarZona = function (id) { Mu.zonas = Mu.zonas.filter(function (z) { return z.id !== id; }); };
+  Mu.limpiarZonas = function () { Mu.zonas = []; };
+
+  /* ---------- Objetivo ---------- */
+  // Mu.objetivo = {mapa (lugar o sala), anc, texto}. Si estás en la sala, un marcador flota sobre el ancla; si no, uno señala la puerta correcta.
+  function puertaHacia(desde, hasta) {
+    if (desde === hasta || !D.mapas[hasta]) return null;
+    var prev = {}, cola = [desde], i, p;
+    prev[desde] = null;
+    while (cola.length) {
+      var m = cola.shift();
+      var ps = D.mapas[m].puertas;
+      for (i = 0; i < ps.length; i++) {
+        p = ps[i];
+        if (!(p.a in prev)) { prev[p.a] = { de: m, p: p }; cola.push(p.a); }
+      }
+    }
+    if (!(hasta in prev)) return null;
+    var cur = hasta, paso = null;
+    while (prev[cur]) { paso = prev[cur]; cur = paso.de; }
+    return paso ? paso.p : null;
+  }
+  Mu.puertaHacia = puertaHacia;
+
+  function marcador(ctx, px, py, cam, color) {
+    var b = Motor.reducirMovimiento ? 0 : Math.round(Math.sin(J.t / 260) * 3);
+    var x = Math.round(px - cam.x), y = Math.round(py - cam.y + b);
+    ctx.fillStyle = "#0b0f1a"; ctx.beginPath(); ctx.moveTo(x - 8, y - 2); ctx.lineTo(x + 8, y - 2); ctx.lineTo(x, y + 9); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = color || "#f0cf7a"; ctx.beginPath(); ctx.moveTo(x - 5, y - 1); ctx.lineTo(x + 5, y - 1); ctx.lineTo(x, y + 6); ctx.closePath(); ctx.fill();
+  }
+
+  /* ---------- Conversación mínima de interacción (la usa el flujo) ---------- */
+  function objetivoDelante() {
+    var d = DIRS[E.dir], px = E.x + d[0] * 20, py = E.y - 10 + d[1] * 20, hit = null;
+    npcsAqui().forEach(function (n) { if (dentro({ x: n.x, y: n.y, w: n.tipo === "grupo" ? 2 : 1, h: 1 }, px, py)) hit = { npc: n }; });
+    if (!hit) (M.eventos || []).forEach(function (ev) { if (dentro(ev, px, py)) hit = { ev: ev }; });
+    if (!hit && Y.INSPEC) {          // objetos del ambiente (maceta, sillón…): un comentario por tile, según el id
+      var tx = Math.floor(px / T), ty = Math.floor(py / T);
+      if (tx >= 0 && ty >= 0 && tx < M.w && ty < M.h) {
+        var id = Y.INSPEC[M.deco[ty][tx]] ? M.deco[ty][tx] : Y.INSPEC[M.suelo[ty][tx]] ? M.suelo[ty][tx] : 0;
+        if (id) hit = { obj: { id: id, tx: tx, ty: ty, sala: E.mapa } };
+      }
+    }
+    return hit;
+  }
+  Mu.interactuar = function () {
+    var hit = objetivoDelante();
+    if (!hit) return;
+    if (hit.npc && Y.alNpc) Y.alNpc(hit.npc);
+    else if (hit.ev && Y.alEvento) Y.alEvento(hit.ev);
+    else if (hit.obj && Y.alObjeto) Y.alObjeto(hit.obj);
+  };
+
+  /* ---------- Entrada ---------- */
+  var MAPA_TECLAS = { ArrowLeft: "i", a: "i", A: "i", ArrowRight: "d", d: "d", D: "d", ArrowUp: "u", w: "u", W: "u", ArrowDown: "b", s: "b", S: "b", Shift: "s" };
+  function libreEntrada() { return !Mu.bloq && !E.trans && !Mu.modo && !Y.modal && !Mu.cargando; }
+
+  function conectar() {
+    canvas.addEventListener("keydown", function (ev) {
+      if (Mu.modo && Mu.modo.tecla) { if (Mu.modo.tecla(ev)) ev.preventDefault(); return; }
+      if (!libreEntrada()) return;
+      Y.Son.iniciar();
+      var k = MAPA_TECLAS[ev.key];
+      if (k) { teclas[k] = true; ev.preventDefault(); }
+      else if (ev.key === "z" || ev.key === "Z" || ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); if (!ev.repeat) Mu.interactuar(); }
+      else if ((ev.key === "Escape" || ev.key === "m" || ev.key === "M") && Y.abrirMenu) { ev.preventDefault(); Y.abrirMenu(); }
+      else if ((ev.key === "c" || ev.key === "C") && Y.Celular && Y.s && Y.s.fase === "acto2") { ev.preventDefault(); Y.Celular.abrir(); }
+    });
+    canvas.addEventListener("keyup", function (ev) { if (Mu.modo && Mu.modo.arriba) Mu.modo.arriba(ev); var k = MAPA_TECLAS[ev.key]; if (k) teclas[k] = false; });
+    canvas.addEventListener("blur", function () { Object.keys(teclas).forEach(function (k) { teclas[k] = false; }); });
+    canvas.addEventListener("click", function () { Y.Son.iniciar(); canvas.focus({ preventScroll: true }); if (Mu.modo && Mu.modo.clic) Mu.modo.clic(); });
+    canvas.addEventListener("pointerdown", function (ev) { if (Mu.modo && Mu.modo.puntero) Mu.modo.puntero(ev, canvas); });
+  }
+  // Para el joystick táctil: pulsa o suelta una dirección ("i","d","u","b","s") o la acción ("z").
+  Mu.pulsar = function (k, on) {
+    if (k === "z") { if (on) { if (Mu.modo && Mu.modo.tecla) Mu.modo.tecla({ key: "z", preventDefault: function () {} }); else if (libreEntrada()) Mu.interactuar(); } return; }
+    teclas[k] = on;
+  };
+
+  /* ---------- Bucle ---------- */
+  var tPaso = 0;
+  Mu.velocidad = function () { var e = Mu.amb.estamina; return e <= 1 ? 0.6 : e <= 3 ? 0.8 : 1; };
+
+  function moverNpcs(dt) {
+    Mu.npcs.forEach(function (n) {
+      if (n.mv) {
+        n.mv.t += dt; var p = Math.min(1, n.mv.t / n.mv.dur);
+        n.x = n.mv.x0 + (n.mv.x1 - n.mv.x0) * p; n.y = n.mv.y0 + (n.mv.y1 - n.mv.y0) * p; n.anim += dt;
+        if (p >= 1) { var cb = n.mv.cb; n.mv = null; n.anim = 0; if (cb) cb(); }
+      } else if (n.patrulla && n.mapa === E.mapa && !Mu.bloq) {
+        var a = n.patrulla, dest = a.hacia ? a.b : a.a, dx = dest[0] - n.x, dy = dest[1] - n.y, d = Math.sqrt(dx * dx + dy * dy);
+        if (d < 0.06) { a.hacia = !a.hacia; n.anim = 0; return; }
+        var v = (a.vel || 1.1) * dt / 1000, nx = n.x + dx / d * v, ny = n.y + dy / d * v;
+        var pxp = E.x, pyp = E.y;
+        var choca = pxp + 9 > nx * T + 2 && pxp - 9 < (nx + 1) * T - 2 && pyp > ny * T + 6 && pyp - 12 < (ny + 1) * T;
+        if (!choca) { n.x = nx; n.y = ny; n.anim += dt; n.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : (dy < 0 ? 3 : 0); }
+      }
+    });
+  }
+
+  function zonas() {
+    var px = E.x, py = E.y - 4;
+    (M.puertas || []).forEach(function (p) { if (dentro(p, px, py) && !E.trans) { if (Mu.alPuerta) Mu.alPuerta(p); else Mu.ir(p.a, p.tx, p.ty, p.dir); } });
+    Mu.zonas.slice().forEach(function (z) {
+      if (z.mapa !== E.mapa) return;
+      var d = dentro(z, px, py);
+      if (d && !z.dentro) { z.dentro = true; if (z.una) Mu.quitarZona(z.id); z.fn(z); }
+      else if (!d) z.dentro = false;
+    });
+  }
+
+  var PISOS = { 2: "baldosa", 29: "baldosa", 36: "baldosa", 42: "baldosa", 19: "pasto", 20: "calle", 25: "calle", 26: "calle" };   // el resto (madera, alfombra) usa el paso normal
+  function sonidoPaso() {
+    var tx = Math.floor(E.x / 32), ty = Math.floor((E.y - 4) / 32), f = M.suelo[ty] && M.suelo[ty][tx];
+    return "paso" + (PISOS[f] ? "_" + PISOS[f] : "");
+  }
+
+  function actualizar(dt) {
+    if (Mu.modo) { if (Mu.modo.actualizar) Mu.modo.actualizar(dt); return; }
+    if (!M) return;
+    moverNpcs(dt);
+    if (Mu.bloq || E.trans || Y.modal || Mu.cargando) { E.mov = false; return; }
+    var vx = (teclas.d ? 1 : 0) - (teclas.i ? 1 : 0), vy = (teclas.b ? 1 : 0) - (teclas.u ? 1 : 0);
+    E.mov = !!(vx || vy);
+    if (!E.mov) { E.t = 0; zonas(); return; }
+    if (vx) E.dir = vx < 0 ? 1 : 2; else E.dir = vy < 0 ? 3 : 0;
+    var v = VEL * Mu.velocidad() * (teclas.s ? CORRER : 1) * dt / 1000 / ((vx && vy) ? 1.414 : 1);
+    if (vx && libre(E.x + vx * v, E.y)) E.x += vx * v;
+    if (vy && libre(E.x, E.y + vy * v)) E.y += vy * v;
+    E.t += dt; tPaso += dt;
+    if (tPaso > 330) { tPaso = 0; Y.Audio.sfx(sonidoPaso()); }
+    zonas();
+  }
+
+  function camara() {
+    var mw = PW, mh = PH, z = marco();
+    return {
+      z: z,
+      x: mw <= VW ? -Math.round((VW - mw) / 2) : Math.max(0, Math.min(Math.ceil(mw - VW), Math.round(E.x - VW / 2))),
+      y: mh <= VH ? -Math.round((VH - mh) / 2) : Math.max(0, Math.min(Math.ceil(mh - VH), Math.round(E.y - 24 - VH / 2)))
+    };
+  }
+  Mu.camara = function () { return M ? camara() : { x: 0, y: 0, z: 1 }; };
+
+  /* ---------- Dibujo ---------- */
+  var TINTE_HORA = { manana: "#ffe6bd", tarde: "#ffffff", noche: "#7f8cc0" };
+  var TINTE_CLIMA = { soleado: "#ffffff", nublado: "#d3d8e2", lluvia: "#bcc6d8" };
+  var TINTE_RUTA = { 0: "#ffffff", 1: "#d3e2ff", 2: "#ffdcc2", 3: "#ffffff", 4: "#e2e2e2" };
+
+  function sprite(n) { return J.sprites[n]; }
+
+  // Cuadro de una hoja de caminar. Hoja nueva (128 de ancho): 4 cuadros x 4 filas (abajo, arriba, derecha, izquierda), sin espejo.
+  // Hoja vieja (96 de ancho): 3 cuadros x 3 filas (abajo, lado, arriba), el lado izquierdo es espejo del derecho.
+  function cuadroWalk(img, dir, mov, ms) {
+    if (img.width >= 128) return { c: mov ? Math.floor(ms) % 4 : 0, f: dir === 0 ? 0 : dir === 3 ? 1 : dir === 2 ? 2 : 3, flip: false };
+    return { c: mov ? PASOS[Math.floor(ms) % 4] : 1, f: dir === 0 ? 0 : dir === 3 ? 2 : 1, flip: dir === 1 };
+  }
+
+  function dibujarNpc(ctx, n, cam) {
+    var px = Math.round(n.x * T - cam.x), py = Math.round((n.y + 1) * T - 46 - cam.y);
+    if (n.tipo === "walk") {
+      var s = sprite("ysd_per_" + n.sprite + "_walk"); if (!s) return;
+      var q = cuadroWalk(s.img, n.dir, n.mv || n.patrulla && n.anim, n.anim / 130);
+      if (q.flip) { ctx.save(); ctx.translate(px + 32, py); ctx.scale(-1, 1); ctx.drawImage(s.img, q.c * 32, q.f * 48, 32, 48, 0, 0, 32, 48); ctx.restore(); }
+      else ctx.drawImage(s.img, q.c * 32, q.f * 48, 32, 48, px, py, 32, 48);
+      return;
+    }
+    var nombres = n.tipo === "grupo" ? ["comp_a", "comp_b", "comp_c"] : [n.sprite];
+    nombres.forEach(function (nm, k) {
+      var s = sprite("ysd_per_" + nm + "_2f"); if (!s) return;
+      var f = Motor.reducirMovimiento ? 0 : Math.floor((J.t + k * 300 + (n.anim || 0)) / 700) % 2;
+      var dx = n.tipo === "grupo" ? [-10, 14, 38][k] : 0, dy = n.tipo === "grupo" ? [0, 6, 0][k] : 0;
+      ctx.drawImage(s.img, f * 32, 0, 32, 48, px + dx, py + dy + (n.mv && !Motor.reducirMovimiento ? -Math.abs(Math.sin(n.anim / 90)) * 2 : 0), 32, 48);
+    });
+  }
+
+  function llover(ctx) {
+    var t = J.t, n = Motor.reducirMovimiento ? 40 : 110;
+    ctx.strokeStyle = "rgba(191,234,255,.45)"; ctx.lineWidth = 1; ctx.beginPath();
+    for (var i = 0; i < n; i++) {
+      var x = (i * 97 + t * 0.05) % (W + 20), y = (i * 53 + (Motor.reducirMovimiento ? 0 : t * 0.45)) % H;
+      ctx.moveTo(Math.round(x), Math.round(y)); ctx.lineTo(Math.round(x - 2), Math.round(y + 8));
+    }
+    ctx.stroke();
+  }
+
+  function multiplicar(ctx, color, a) {
+    if (color === "#ffffff") return;
+    ctx.globalCompositeOperation = "multiply"; ctx.globalAlpha = a == null ? 1 : a;
+    ctx.fillStyle = color; ctx.fillRect(0, 0, W, H);
+    ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
+  }
+
+  /* ---------- Suelos que giran, tiles pre-dibujados y cielo tras las ventanas ---------- */
+  var ESP = {}, VENT = {}, DESP = D.desplazar || {};
+  (D.espejo || []).forEach(function (i) { ESP[i] = 1; });
+  (D.ventanas || []).forEach(function (i) { VENT[i] = 1; });
+  // Espejo horizontal (0/1) de cada bloque de 2x2 tiles de un suelo, estable entre partidas. tools/vista_salas.py usa la misma cuenta.
+  function giro(bx, by, id) {
+    var h = Math.imul(bx + 1, 0x27d4eb2d) ^ Math.imul(by + 1, 0x165667b1) ^ Math.imul(id, 0x9e3779b1);
+    h ^= h >>> 15; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13;
+    return (h >>> 0) & 1;
+  }
+  Mu.giro = giro;
+  function pieza(g, ts, id, x, y) {
+    var sx = (id % 8) * T, sy = Math.floor(id / 8) * T, dy = y * T + (DESP[id] || 0);
+    if (!(ESP[id] && giro(x >> 1, y >> 1, id))) { g.drawImage(ts, sx, sy, T, T, x * T, dy, T, T); return; }
+    g.save(); g.translate(x * T + T, dy); g.scale(-1, 1);
+    g.drawImage(ts, sx, sy, T, T, 0, 0, T, T); g.restore();
+  }
+  function lienzoCapas(capas, ts) {
+    var c = document.createElement("canvas"); c.width = M.w * T; c.height = M.h * T;
+    var g = c.getContext("2d"); g.imageSmoothingEnabled = false;
+    capas.forEach(function (L) { for (var y = 0; y < M.h; y++) for (var x = 0; x < M.w; x++) if (L[y][x]) pieza(g, ts, L[y][x], x, y); });
+    return c;
+  }
+  // La sala de tiles se dibuja una vez a un lienzo (con los giros) y luego solo se recorta: así la cámara es barata.
+  function hornear(ts) {
+    if (M._h && M._h.ts === ts) return M._h;
+    var vent = false;
+    [M.suelo, M.deco].forEach(function (L) { L.forEach(function (f) { f.forEach(function (i) { if (VENT[i]) vent = true; }); }); });
+    return (M._h = { ts: ts, base: lienzoCapas([M.suelo, M.deco], ts), sobre: lienzoCapas([M.sobre], ts), vent: vent });
+  }
+  var CIELOS = { manana: ["#8ec9f0", "#f6e3b8"], tarde: ["#6fa8dc", "#f0b98a"], noche: ["#0a0f2a", "#26356b"] };
+  // Lo que se ve a través del cristal (vacío) de las ventanas: cielo de la hora y clima actuales.
+  function cieloVentana(ctx, cam) {
+    ctx.save(); ctx.beginPath(); ctx.rect(-cam.x * cam.z, -cam.y * cam.z, PW * cam.z, PH * cam.z); ctx.clip();   // solo dentro de la sala
+    var a = Mu.amb, c = CIELOS[a.hora] || CIELOS.manana, t = J.t, i, g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, c[0]); g.addColorStop(1, c[1]); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    if (a.hora === "noche") { ctx.fillStyle = "#f5f1d0"; for (i = 0; i < 26; i++) ctx.fillRect((i * 83) % W, (i * 41) % (H * 0.7), 2, 2); }
+    else if (a.clima === "soleado") { ctx.fillStyle = "#fff4b8"; ctx.beginPath(); ctx.arc(W * 0.72, H * 0.22, 26, 0, 6.3); ctx.fill(); }
+    if (a.clima !== "soleado") {
+      ctx.fillStyle = a.clima === "lluvia" ? "rgba(96,108,126,.7)" : "rgba(170,180,194,.55)"; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = a.clima === "lluvia" ? "rgba(120,132,150,.8)" : "rgba(236,240,246,.8)";
+      for (i = 0; i < 6; i++) {
+        var x = (i * 131 + (Motor.reducirMovimiento ? 0 : t * 0.01 * (1 + i % 3))) % (W + 160) - 80, y = 20 + (i * 47) % 150;
+        ctx.beginPath(); ctx.ellipse(x, y, 70, 20, 0, 0, 6.3); ctx.ellipse(x + 40, y + 6, 50, 16, 0, 0, 6.3); ctx.ellipse(x - 36, y + 8, 44, 14, 0, 0, 6.3); ctx.fill();
+      }
+      if (a.clima === "lluvia") llover(ctx);
+    }
+    ctx.restore();
+  }
+
+  // Imagen limpia de la sala cargada (sin personajes ni textos), con el cielo y el clima de (hora, clima) detrás de las ventanas.
+  // La usa tools/entregar_bases.py para las capturas «ventana con clima».
+  Mu.vista = function (hora, clima) {
+    var a = Mu.amb, prev = [a.hora, a.clima], h = hornear(sprite("ysd_tiles").img);
+    a.hora = hora; a.clima = clima;
+    var c = document.createElement("canvas"); c.width = Math.max(PW, W); c.height = Math.max(PH, H);
+    var g = c.getContext("2d");
+    if (h.vent) cieloVentana(g, { x: 0, y: 0, z: 1 });
+    g.drawImage(h.base, 0, 0); g.drawImage(h.sobre, 0, 0);
+    a.hora = prev[0]; a.clima = prev[1];
+    var o = document.createElement("canvas"); o.width = PW; o.height = PH; o.getContext("2d").drawImage(c, 0, 0);
+    return o;
+  };
+
+  function dibujar(ctx) {
+    ctx.fillStyle = "#0b0f1a"; ctx.fillRect(0, 0, W, H);
+    if (Mu.modo) { Mu.modo.dibujar(ctx); pie(ctx); return; }
+    if (!M) return;
+    if (Mu.cargando) { pie(ctx); return; }          // la sala se está cargando: pantalla negra, sin mostrar nada a medias
+    var cam = camara(), ts = sprite("ysd_tiles").img, mc = sprite("ysd_per_mc_walk").img, im = imgs[E.mapa], pintada = fondoListo();
+    var hor = pintada ? null : hornear(ts);
+    if (hor && hor.vent) cieloVentana(ctx, cam);              // detrás de los tiles: solo se ve por el cristal vacío de las ventanas
+    ctx.save(); ctx.imageSmoothingEnabled = false; ctx.scale(cam.z, cam.z);
+    if (pintada) pintarImagen(ctx, im.fondo, cam); else pintarImagen(ctx, hor.base, cam);
+    if (im) pintarImagen(ctx, im.detalle, cam);       // detalles pintados a mano encima de los tiles (debajo del personaje)
+
+    var ents = npcsAqui().map(function (n) { return { y: (n.y + 1) * T, dibujar: function () { dibujarNpc(ctx, n, cam); } }; });
+    ents.push({ y: E.y, dibujar: function () {
+      var q = cuadroWalk(mc, E.dir, E.mov, E.t / (130 / Mu.velocidad()));
+      var dx = Math.round(E.x - 16 - cam.x), dy = Math.round(E.y - 46 - cam.y);
+      if (q.flip) { ctx.save(); ctx.translate(dx + 32, dy); ctx.scale(-1, 1); ctx.drawImage(mc, q.c * 32, q.f * 48, 32, 48, 0, 0, 32, 48); ctx.restore(); }
+      else ctx.drawImage(mc, q.c * 32, q.f * 48, 32, 48, dx, dy, 32, 48);
+    } });
+    ents.sort(function (a, b) { return a.y - b.y; }).forEach(function (e) { e.dibujar(); });
+    if (!pintada) pintarImagen(ctx, hor.sobre, cam);
+    if (im) pintarImagen(ctx, im.sobre, cam);
+
+    // globos de emoción
+    if (Mu.emotes.length) {
+      var ah = performance.now(), es = sprite("ysd_emotes");
+      Mu.emotes = Mu.emotes.filter(function (e) { return ah - e.t0 < e.ms; });
+      if (es) Mu.emotes.forEach(function (e) {
+        var cx, cy;
+        if (e.quien === "mc") { cx = E.x; cy = E.y - 46; }
+        else {
+          var n = npcsAqui().filter(function (m) { return m.id === e.quien || m.persona === e.quien; })[0]; if (!n) return;
+          cx = n.x * T + T / 2 + (n.tipo === "grupo" ? 14 : 0); cy = (n.y + 1) * T - 46;
+        }
+        var f = Motor.reducirMovimiento ? 0 : Math.floor((ah - e.t0) / 380) % 2, resto = e.ms - (ah - e.t0);
+        ctx.globalAlpha = Math.min(1, resto / 250, (ah - e.t0) / 120 + 0.2);
+        ctx.drawImage(es.img, f * 24, e.i * 24, 24, 24, Math.round(cx - 12 - cam.x), Math.round(cy - 20 - cam.y), 24, 24);
+        ctx.globalAlpha = 1;
+      });
+    }
+    // marcador de objetivo
+    var ob = Mu.objetivo;
+    if (ob && !Mu.bloq) {
+      var salaOb = Mu.sala(ob.mapa, ob.anc);
+      if (salaOb === E.mapa) { var p = Mu.anc(ob.mapa, ob.anc); marcador(ctx, p.x * T + T / 2, p.y * T - 22, cam); }
+      else {
+        var pu = puertaHacia(E.mapa, salaOb);
+        if (pu) marcador(ctx, (pu.x + pu.w / 2) * T, (pu.y + pu.h / 2) * T - 18, cam, "#07acec");
+      }
+    }
+
+    if (Mu.encima) Mu.encima(ctx, cam);
+    ctx.restore();
+
+    // clima, hora, ruta
+    var a = Mu.amb;
+    if (a.clima === "lluvia" && a.exterior) llover(ctx);
+    if (a.clima === "soleado" && a.exterior && a.hora !== "noche" && !Motor.reducirMovimiento) {
+      ctx.fillStyle = "rgba(255,240,180,.06)";
+      for (var k = 0; k < 4; k++) { ctx.beginPath(); ctx.moveTo(60 + k * 170, 0); ctx.lineTo(120 + k * 170, 0); ctx.lineTo(60 + k * 170, H); ctx.lineTo(10 + k * 170, H); ctx.fill(); }
+    }
+    multiplicar(ctx, TINTE_HORA[a.hora] || "#fff", a.hora === "noche" ? 0.95 : 0.7);
+    multiplicar(ctx, TINTE_CLIMA[a.clima] || "#fff", 0.7);
+    multiplicar(ctx, TINTE_RUTA[a.ruta] || "#fff", 0.6);
+    luzFarolas(ctx, cam, a);
+    // viñeta: se cierra con la carga
+    var vg = 0.16 + 0.035 * a.carga, g = ctx.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, H * 0.95);
+    g.addColorStop(0, "rgba(11,15,26,0)"); g.addColorStop(1, "rgba(11,15,26," + Math.min(0.7, vg).toFixed(2) + ")");
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    pie(ctx);
+  }
+
+  // Farolas (tiles 23 base / 24 cabeza): de noche, y un poco con lluvia o tarde gris, tiran un halo cálido.
+  function luzFarolas(ctx, cam, a) {
+    var fuerza = a.hora === "noche" ? 1 : a.clima === "lluvia" ? 0.35 : 0;
+    if (!fuerza || !M || !a.exterior) return;
+    if (!M._farolas) {
+      M._farolas = [];
+      M.deco.forEach(function (f, y) { f.forEach(function (i, x) { if (i === 23) M._farolas.push([x, y]); }); });
+    }
+    var t = Motor.reducirMovimiento ? 0 : J.t / 1000, z = cam.z;
+    ctx.save(); ctx.globalCompositeOperation = "lighter";
+    M._farolas.forEach(function (l, n) {
+      var cx = ((l[0] + 0.5) * T - cam.x) * z, cy = ((l[1] - 0.6) * T - cam.y) * z, r = 92 * z, k = fuerza * (0.9 + 0.1 * Math.sin(t * 3 + n * 2));
+      if (cx < -r || cx > W + r || cy < -r || cy > H + r) return;
+      var g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+      g.addColorStop(0, "rgba(255,214,130," + (0.55 * k).toFixed(3) + ")"); g.addColorStop(0.45, "rgba(255,190,100," + (0.22 * k).toFixed(3) + ")"); g.addColorStop(1, "rgba(255,170,80,0)");
+      ctx.fillStyle = g; ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+    });
+    ctx.restore();
+  }
+
+  function pie(ctx) {
+    if (E.fade > 0) { ctx.fillStyle = "rgba(11,15,26," + E.fade + ")"; ctx.fillRect(0, 0, W, H); }
+    if (E.rot) {
+      ctx.fillStyle = "rgba(11,15,26," + Math.min(1, E.rot.a) + ")"; if (E.rot.negro) ctx.fillRect(0, 0, W, H);
+      ctx.globalAlpha = Math.min(1, E.rot.a);
+      ctx.font = "bold 22px 'Open Sans', sans-serif"; ctx.textAlign = "center"; ctx.fillStyle = "#f5f5f5";
+      ctx.fillText(E.rot.texto, W / 2, H / 2 + 8);
+      ctx.globalAlpha = 1; ctx.textAlign = "left";
+    }
+  }
+
+  // Rótulo grande (por ejemplo «Septiembre. Lunes.»). Con fondo negro opcional.
+  Mu.rotulo = function (texto, ms, negro, cb) {
+    E.rot = { texto: texto, a: 0, negro: negro !== false };
+    var tot = Motor.reducirMovimiento ? 400 : ms || 1800;
+    J.tween(tot, function (p) { E.rot.a = p < 0.2 ? p / 0.2 : p > 0.8 ? (1 - p) / 0.2 : 1; }, function () { E.rot = null; if (cb) cb(); });
+  };
+
+  Mu.iniciarBucle = function () { J.actualizar = actualizar; J.dibujar = dibujar; J.iniciar(); };
+})();

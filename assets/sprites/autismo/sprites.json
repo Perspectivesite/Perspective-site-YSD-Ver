@@ -1,0 +1,344 @@
+[
+ {
+  "file": "aut_per_protagonista_idle_2f.png",
+  "w": 32,
+  "h": 24,
+  "frames": 2,
+  "fw": 16,
+  "fh": 24,
+  "desc": "Protagonista: idle"
+ },
+ {
+  "file": "aut_per_protagonista_abrumado_2f.png",
+  "w": 32,
+  "h": 24,
+  "frames": 2,
+  "fw": 16,
+  "fh": 24,
+  "desc": "Protagonista: abrumado"
+ },
+ {
+  "file": "aut_per_protagonista_tranquilo_2f.png",
+  "w": 32,
+  "h": 24,
+  "frames": 2,
+  "fw": 16,
+  "fh": 24,
+  "desc": "Protagonista: tranquilo"
+ },
+ {
+  "file": "aut_per_segundo_idle_2f.png",
+  "w": 32,
+  "h": 24,
+  "frames": 2,
+  "fw": 16,
+  "fh": 24,
+  "desc": "Segundo personaje (necesidades distintas): idle"
+ },
+ {
+  "file": "aut_per_segundo_abrumado_2f.png",
+  "w": 32,
+  "h": 24,
+  "frames": 2,
+  "fw": 16,
+  "fh": 24,
+  "desc": "Segundo personaje (necesidades distintas): abrumado"
+ },
+ {
+  "file": "aut_per_segundo_tranquilo_2f.png",
+  "w": 32,
+  "h": 24,
+  "frames": 2,
+  "fw": 16,
+  "fh": 24,
+  "desc": "Segundo personaje (necesidades distintas): tranquilo"
+ },
+ {
+  "file": "aut_per_otro_a_2f.png",
+  "w": 32,
+  "h": 24,
+  "frames": 2,
+  "fw": 16,
+  "fh": 24,
+  "desc": "Otro niño A"
+ },
+ {
+  "file": "aut_per_otro_b_2f.png",
+  "w": 32,
+  "h": 24,
+  "frames": 2,
+  "fw": 16,
+  "fh": 24,
+  "desc": "Otro niño B (con gafas)"
+ },
+ {
+  "file": "aut_per_adulto_2f.png",
+  "w": 32,
+  "h": 24,
+  "frames": 2,
+  "fw": 16,
+  "fh": 24,
+  "desc": "Adulto que guía"
+ },
+ {
+  "file": "aut_obj_luz_fuerte_2f.png",
+  "w": 32,
+  "h": 16,
+  "frames": 2,
+  "fw": 16,
+  "fh": 16,
+  "desc": "Luz fuerte (parpadea)"
+ },
+ {
+  "file": "aut_obj_luz_tenue_1f.png",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "fw": 16,
+  "fh": 16,
+  "desc": "Luz tenue"
+ },
+ {
+  "file": "aut_obj_bocina_2f.png",
+  "w": 32,
+  "h": 16,
+  "frames": 2,
+  "fw": 16,
+  "fh": 16,
+  "desc": "Bocina con ondas de sonido"
+ },
+ {
+  "file": "aut_obj_audifonos_1f.png",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "fw": 16,
+  "fh": 16,
+  "desc": "Audífonos"
+ },
+ {
+  "file": "aut_obj_temporizador_1f.png",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "fw": 16,
+  "fh": 16,
+  "desc": "Temporizador visual"
+ },
+ {
+  "file": "aut_obj_fidget_1f.png",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "fw": 16,
+  "fh": 16,
+  "desc": "Fidget spinner"
+ },
+ {
+  "file": "aut_obj_globos_2f.png",
+  "w": 32,
+  "h": 16,
+  "frames": 2,
+  "fw": 16,
+  "fh": 16,
+  "desc": "Globos de fiesta"
+ },
+ {
+  "file": "aut_picto_comer_1f.png",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "fw": 16,
+  "fh": 16,
+  "desc": "Pictograma del horario visual: comer"
+ },
+ {
+  "file": "aut_picto_jugar_1f.png",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "fw": 16,
+  "fh": 16,
+  "desc": "Pictograma del horario visual: jugar"
+ },
+ {
+  "file": "aut_picto_leer_1f.png",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "fw": 16,
+  "fh": 16,
+  "desc": "Pictograma del horario visual: leer"
+ },
+ {
+  "file": "aut_picto_salir_1f.png",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "fw": 16,
+  "fh": 16,
+  "desc": "Pictograma del horario visual: salir"
+ },
+ {
+  "file": "aut_mueble_pizarra_1f.png",
+  "w": 32,
+  "h": 24,
+  "frames": 1,
+  "fw": 32,
+  "fh": 24,
+  "desc": "Pizarra con horario"
+ },
+ {
+  "file": "aut_mueble_rincon_1f.png",
+  "w": 32,
+  "h": 24,
+  "frames": 1,
+  "fw": 32,
+  "fh": 24,
+  "desc": "Rincón tranquilo (cojines)"
+ },
+ {
+  "file": "aut_fondo_fiesta_1f.png",
+  "w": 256,
+  "h": 144,
+  "frames": 1,
+  "fw": 256,
+  "fh": 144,
+  "desc": "Fondo: salón de fiesta"
+ },
+ {
+  "file": "aut_fondo_aula_1f.png",
+  "w": 256,
+  "h": 144,
+  "frames": 1,
+  "fw": 256,
+  "fh": 144,
+  "desc": "Fondo: aula (la pizarra va aparte)"
+ },
+ {
+  "file": "aut_fondo_comedor_1f.png",
+  "w": 256,
+  "h": 144,
+  "frames": 1,
+  "fw": 256,
+  "fh": 144,
+  "desc": "Fondo: comedor"
+ },
+ {
+  "file": "aut_picto_pausa_1f.png",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "fw": 16,
+  "fh": 16,
+  "desc": "Pictograma de respuesta de Iker: Pausa"
+ },
+ {
+  "file": "aut_picto_masbajo_1f.png",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "fw": 16,
+  "fh": 16,
+  "desc": "Pictograma de respuesta de Iker: Más bajo"
+ },
+ {
+  "file": "aut_picto_no_1f.png",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "fw": 16,
+  "fh": 16,
+  "desc": "Pictograma de respuesta de Iker: No"
+ },
+ {
+  "file": "aut_picto_mapa_1f.png",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "fw": 16,
+  "fh": 16,
+  "desc": "Pictograma de respuesta de Iker: Mostrar mapa"
+ },
+ {
+  "file": "aut_picto_todobien_1f.png",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "fw": 16,
+  "fh": 16,
+  "desc": "Pictograma de respuesta de Iker: Todo bien"
+ },
+ {
+  "file": "aut_per_santi_2f.png",
+  "w": 32,
+  "h": 24,
+  "frames": 2,
+  "fw": 16,
+  "fh": 24,
+  "desc": "Santi, primo (con gorro de fiesta)"
+ },
+ {
+  "file": "aut_per_ana_2f.png",
+  "w": 32,
+  "h": 24,
+  "frames": 2,
+  "fw": 16,
+  "fh": 24,
+  "desc": "Maestra Ana"
+ },
+ {
+  "file": "aut_per_lupe_2f.png",
+  "w": 32,
+  "h": 24,
+  "frames": 2,
+  "fw": 16,
+  "fh": 24,
+  "desc": "Tía Lupe (brazos abiertos)"
+ },
+ {
+  "file": "aut_per_mama_2f.png",
+  "w": 32,
+  "h": 24,
+  "frames": 2,
+  "fw": 16,
+  "fh": 24,
+  "desc": "Mamá"
+ },
+ {
+  "file": "aut_marco_oscuro_1f.png",
+  "w": 256,
+  "h": 144,
+  "frames": 1,
+  "fw": 256,
+  "fh": 144,
+  "desc": "Marco oscuro (momento feo)"
+ },
+ {
+  "file": "aut_marco_calido_1f.png",
+  "w": 256,
+  "h": 144,
+  "frames": 1,
+  "fw": 256,
+  "fh": 144,
+  "desc": "Marco cálido (momento bueno)"
+ },
+ {
+  "file": "aut_marco_rojo_1f.png",
+  "w": 256,
+  "h": 144,
+  "frames": 1,
+  "fw": 256,
+  "fh": 144,
+  "desc": "Marco rojo (sobrecarga sensorial)"
+ },
+ {
+  "file": "aut_marco_calma_1f.png",
+  "w": 256,
+  "h": 144,
+  "frames": 1,
+  "fw": 256,
+  "fh": 144,
+  "desc": "Marco azul suave (rincón tranquilo)"
+ }
+]

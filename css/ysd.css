@@ -1,0 +1,90 @@
+/* «¿Y si se descubre todo?»: interfaz (prefijo ysd-). Usa las variables y componentes g- de style.css */
+#juego.ysd-t0 #g-panel { font-size: 15px; }
+#juego.ysd-t1 #g-panel { font-size: 17px; }
+#juego.ysd-t2 #g-panel { font-size: 21px; }
+.ysd-fila { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 12px; }
+.ysd-fila .d-box { flex: 1; margin: 0; min-width: 0; }
+.ysd-ret { flex: none; width: 106px; height: 106px; background: #0b0f1a; border: 2px solid #35405a; border-radius: 4px; }
+@media (max-width: 520px) { .ysd-ret { width: 64px; height: 64px; } }
+.ysd-num { display: inline-block; min-width: 1.4em; color: #07acec; font-weight: 700; }
+.ysd-off { color: var(--muted); }
+.d-op[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
+.ysd-pausa { margin-top: 8px; }
+.ysd-hud { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; margin: 8px 0 0; font-size: 13px; color: var(--muted); text-align: left; }
+.ysd-hud .ysd-obj { flex: 1 1 100%; color: #f0cf7a; }
+.ysd-bat { display: inline-flex; gap: 2px; align-items: center; padding: 2px; border: 2px solid #f5f5f5; border-radius: 3px; vertical-align: middle; }
+.ysd-bat i { display: block; width: 8px; height: 12px; background: #333; }
+.ysd-bat i.on { background: #6cc58a; }
+.ysd-bat.baja i.on { background: #e0a04a; }
+.ysd-bat.critica i.on { background: #e05a4a; }
+.ysd-hud button { min-height: 36px; padding: 4px 12px; background: #1b1b1b; color: #fff; font: inherit; border: 1px solid var(--border); border-radius: 3px; cursor: pointer; }
+.ysd-hud button:hover:not(:disabled) { border-color: var(--accent); }
+.ysd-hud button:disabled { opacity: .4; cursor: not-allowed; }
+.ysd-hud button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.ysd-badge { display: inline-block; min-width: 1.3em; padding: 0 4px; margin-left: 4px; border-radius: 9px; background: #07acec; color: #00131c; font-weight: 700; text-align: center; }
+.ysd-pantalla { max-width: 760px; margin: 0 auto; padding: 8px 0 16px; text-align: left; }
+.ysd-pantalla h2 { margin: 0 0 8px; font-size: 24px; }
+.ysd-titulo { text-align: center; padding: 24px 0 8px; }
+.ysd-titulo h2 { font-size: 30px; line-height: 1.2; }
+.ysd-menu { display: grid; gap: 8px; max-width: 420px; margin: 16px auto; }
+.ysd-menu .g-btn { margin: 0; width: 100%; text-align: center; }
+.ysd-slot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; padding: 10px 12px; margin: 0 0 8px; background: #161d22; border: 1px solid var(--border); border-radius: 4px; }
+.ysd-slot .g-btn { margin: 0; min-height: 38px; padding: 6px 14px; }
+.ysd-opt { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin: 0 0 12px; padding: 0 0 10px; border-bottom: 1px solid var(--border); }
+.ysd-logro { padding: 8px 12px; margin: 0 0 8px; background: #161d22; border-left: 3px solid #4cc38a; }
+.ysd-logro.bloq { border-left-color: #555; opacity: .6; }
+.ysd-logro strong { display: block; }
+.ysd-tarjeta { padding: 10px 14px; margin: 0 0 10px; background: #161d22; border-left: 3px solid #f0cf7a; }
+.ysd-tarjeta h3 { margin: 0 0 6px; font-size: 16px; }
+.ysd-tarjeta p { margin: 0 0 6px; font-size: 14px; }
+.ysd-tarjeta.bloq { border-left-color: #555; opacity: .55; }
+.ysd-lista { margin: 0 0 12px 1.2em; padding: 0; }
+.ysd-lista li { margin: 0 0 6px; }
+.ysd-cel { margin: 0 0 12px; padding: 10px 12px; background: #10151d; border: 2px solid #8aa0d0; border-radius: 10px; }
+.ysd-cel-top { display: flex; justify-content: space-between; margin: 0 0 8px; font-size: 13px; color: var(--muted); }
+.ysd-cel-de { margin: 0 0 6px; font-weight: 700; color: #9fdcf7; }
+.ysd-burbuja { margin: 0 0 6px; padding: 8px 12px; background: #1f2a44; border-radius: 12px 12px 12px 2px; max-width: 90%; }
+.ysd-burbuja.yo { margin-left: auto; background: #0b4a66; border-radius: 12px 12px 2px 12px; }
+#ysd-toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 10000; max-width: 90vw; padding: 10px 16px; background: #0b0f1a; color: #fff; border: 2px solid #f0cf7a; border-radius: 4px; font-size: 14px; pointer-events: none; opacity: 0; transition: opacity .25s; }
+#ysd-toast.v { opacity: 1; }
+.ysd-tactil { display: none; justify-content: space-between; align-items: center; gap: 12px; margin: 8px auto 0; max-width: 640px; user-select: none; touch-action: none; }
+.ysd-tactil.v { display: flex; }
+.ysd-pad { display: grid; grid-template-columns: repeat(3, 52px); grid-template-rows: repeat(3, 52px); gap: 4px; }
+.ysd-pad button, .ysd-acc button { background: #1b1b1b; color: #fff; border: 2px solid #35405a; border-radius: 8px; font-size: 20px; touch-action: none; }
+.ysd-pad button:active, .ysd-acc button:active { border-color: var(--accent); background: #0b4a66; }
+.ysd-acc { display: grid; gap: 8px; }
+.ysd-acc button { width: 72px; height: 56px; font-size: 16px; font-weight: 700; }
+.ysd-dev { margin: 12px 0 0; padding: 8px; border: 1px dashed #e0a04a; font-size: 12px; color: #e0a04a; }
+.ysd-dev button { margin: 2px; min-height: 28px; padding: 2px 8px; background: #222; color: #fff; border: 1px solid #555; cursor: pointer; }
+.ysd-recursos a { color: #9fdcf7; }
+@media (prefers-reduced-motion: reduce) { #ysd-toast { transition: none; } }
+
+/* Joystick táctil */
+.ysd-joy { position: relative; width: 132px; height: 132px; border-radius: 50%; background: rgba(27,27,27,.85); border: 2px solid #35405a; touch-action: none; flex: none; }
+.ysd-joy::before { content: ""; position: absolute; inset: 22px; border-radius: 50%; border: 1px dashed #35405a; }
+.ysd-knob { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%; background: #0b4a66; border: 2px solid var(--accent); box-shadow: 0 2px 6px rgba(0,0,0,.5); pointer-events: none; }
+.ysd-slot-i { display: flex; align-items: center; gap: 10px; }
+.ysd-mini { width: 96px; height: 54px; object-fit: cover; border: 1px solid var(--border); border-radius: 2px; background: #0b0f1a; flex: none; }
+.ysd-mini-v { display: inline-block; }
+
+.ysd-fullbtn { width: 72px; height: 40px; font-size: 20px; }
+/* Modo mando: pantalla completa + controles táctiles. El juego llena la pantalla; joystick a la izquierda, Acción a la derecha, Menú arriba a la derecha. */
+#juego.g-full.ysd-gp { display: block; padding: 0; overflow: hidden; }
+.ysd-gp .g-audiobar { display: none; }
+.ysd-gp .g-stage { position: absolute; inset: 0; margin: 0; display: flex; align-items: center; justify-content: center; background: #000; }
+.ysd-gp .g-stage canvas { max-width: none; border: 0; }
+.ysd-gp .ysd-hud { position: absolute; top: 0; left: 0; right: 0; margin: 0; padding: 4px 12px; font-size: 12px; z-index: 4; pointer-events: none; background: linear-gradient(rgba(0,0,0,.65), rgba(0,0,0,0)); }
+.ysd-gp .ysd-hud button { pointer-events: auto; min-height: 30px; background: rgba(27,27,27,.85); }
+.ysd-gp .ysd-tactil { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; max-width: none; padding: 0 20px 20px; pointer-events: none; align-items: flex-end; z-index: 6; }
+.ysd-gp .ysd-tactil > * { pointer-events: auto; }
+.ysd-gp .ysd-joy { opacity: .6; }
+.ysd-gp .ysd-acc { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+.ysd-gp .ysd-acc button[data-k="z"] { width: 88px; height: 88px; border-radius: 50%; font-size: 15px; opacity: .75; }
+.ysd-gp .ysd-acc button[data-k="menu"] { display: none; }
+.ysd-gp .ysd-acc .ysd-fullbtn { width: 44px; height: 36px; font-size: 16px; opacity: .6; position: fixed; top: 46px; right: 12px; }
+.ysd-gp #g-panel { position: absolute; left: 50%; transform: translateX(-50%); bottom: 10px; width: min(calc(100vw - 340px), 640px); max-height: 62vh; overflow-y: auto; z-index: 5; margin: 0; padding: 10px 14px; background: rgba(11,15,26,.95); border: 2px solid #35405a; font-size: 15px; }
+.ysd-gp #g-panel:has(> .ysd-pista:only-child) { display: none; }
+@media (orientation: portrait) {
+  .ysd-gp .g-stage { align-items: flex-start; padding-top: 96px; }
+  .ysd-gp #g-panel { width: 94vw; bottom: 170px; max-height: 40vh; }
+}

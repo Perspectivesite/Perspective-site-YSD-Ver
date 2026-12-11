@@ -1,0 +1,290 @@
+[
+ {
+  "file": "alz_obj_llaves_1f.png",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "fw": 16,
+  "fh": 16,
+  "desc": "Llaves"
+ },
+ {
+  "file": "alz_obj_gafas_1f.png",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "fw": 16,
+  "fh": 16,
+  "desc": "Gafas"
+ },
+ {
+  "file": "alz_obj_paraguas_1f.png",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "fw": 16,
+  "fh": 16,
+  "desc": "Paraguas"
+ },
+ {
+  "file": "alz_obj_bolso_1f.png",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "fw": 16,
+  "fh": 16,
+  "desc": "Bolso"
+ },
+ {
+  "file": "alz_obj_gorra_1f.png",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "fw": 16,
+  "fh": 16,
+  "desc": "Gorra"
+ },
+ {
+  "file": "alz_obj_telefono_1f.png",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "fw": 16,
+  "fh": 16,
+  "desc": "Teléfono"
+ },
+ {
+  "file": "alz_obj_zapatos_1f.png",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "fw": 16,
+  "fh": 16,
+  "desc": "Zapatos"
+ },
+ {
+  "file": "alz_obj_bufanda_1f.png",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "fw": 16,
+  "fh": 16,
+  "desc": "Bufanda"
+ },
+ {
+  "file": "alz_obj_taza_1f.png",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "fw": 16,
+  "fh": 16,
+  "desc": "Taza de café"
+ },
+ {
+  "file": "alz_obj_pastillero_1f.png",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "fw": 16,
+  "fh": 16,
+  "desc": "Pastillero"
+ },
+ {
+  "file": "alz_obj_reloj_1f.png",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "fw": 16,
+  "fh": 16,
+  "desc": "Reloj despertador"
+ },
+ {
+  "file": "alz_obj_libro_1f.png",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "fw": 16,
+  "fh": 16,
+  "desc": "Libro"
+ },
+ {
+  "file": "alz_obj_manzana_1f.png",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "fw": 16,
+  "fh": 16,
+  "desc": "Manzana"
+ },
+ {
+  "file": "alz_obj_leche_1f.png",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "fw": 16,
+  "fh": 16,
+  "desc": "Vaso de leche"
+ },
+ {
+  "file": "alz_obj_pan_1f.png",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "fw": 16,
+  "fh": 16,
+  "desc": "Pan"
+ },
+ {
+  "file": "alz_obj_calendario_1f.png",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "fw": 16,
+  "fh": 16,
+  "desc": "Calendario"
+ },
+ {
+  "file": "alz_obj_foto_1f.png",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "fw": 16,
+  "fh": 16,
+  "desc": "Foto familiar"
+ },
+ {
+  "file": "alz_obj_planta_1f.png",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "fw": 16,
+  "fh": 16,
+  "desc": "Planta"
+ },
+ {
+  "file": "alz_obj_linterna_1f.png",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "fw": 16,
+  "fh": 16,
+  "desc": "Linterna"
+ },
+ {
+  "file": "alz_obj_cepillo_1f.png",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "fw": 16,
+  "fh": 16,
+  "desc": "Cepillo de dientes"
+ },
+ {
+  "file": "alz_nota_1f.png",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "fw": 16,
+  "fh": 16,
+  "desc": "Nota adhesiva"
+ },
+ {
+  "file": "alz_mueble_mesa_1f.png",
+  "w": 48,
+  "h": 24,
+  "frames": 1,
+  "fw": 48,
+  "fh": 24,
+  "desc": "Mesa"
+ },
+ {
+  "file": "alz_mueble_repisa_1f.png",
+  "w": 48,
+  "h": 24,
+  "frames": 1,
+  "fw": 48,
+  "fh": 24,
+  "desc": "Repisa de pared"
+ },
+ {
+  "file": "alz_mueble_mesita_1f.png",
+  "w": 32,
+  "h": 24,
+  "frames": 1,
+  "fw": 32,
+  "fh": 24,
+  "desc": "Mesita de entrada"
+ },
+ {
+  "file": "alz_per_protagonista_idle_2f.png",
+  "w": 32,
+  "h": 24,
+  "frames": 2,
+  "fw": 16,
+  "fh": 24,
+  "desc": "Protagonista (persona mayor): reposo"
+ },
+ {
+  "file": "alz_per_protagonista_pensando_2f.png",
+  "w": 32,
+  "h": 24,
+  "frames": 2,
+  "fw": 16,
+  "fh": 24,
+  "desc": "Protagonista: pensando"
+ },
+ {
+  "file": "alz_per_acompanante_idle_2f.png",
+  "w": 32,
+  "h": 24,
+  "frames": 2,
+  "fw": 16,
+  "fh": 24,
+  "desc": "Acompañante: reposo"
+ },
+ {
+  "file": "alz_per_acompanante_hablando_2f.png",
+  "w": 32,
+  "h": 24,
+  "frames": 2,
+  "fw": 16,
+  "fh": 24,
+  "desc": "Acompañante: hablando"
+ },
+ {
+  "file": "alz_cortina_2f.png",
+  "w": 128,
+  "h": 48,
+  "frames": 2,
+  "fw": 64,
+  "fh": 48,
+  "desc": "Cortina: cerrada, abierta"
+ },
+ {
+  "file": "alz_fondo_sala_1f.png",
+  "w": 256,
+  "h": 144,
+  "frames": 1,
+  "fw": 256,
+  "fh": 144,
+  "desc": "Fondo: sala de la casa"
+ },
+ {
+  "file": "alz_marco_oscuro_1f.png",
+  "w": 256,
+  "h": 144,
+  "frames": 1,
+  "fw": 256,
+  "fh": 144,
+  "desc": "Marco oscuro (momento feo)"
+ },
+ {
+  "file": "alz_marco_calido_1f.png",
+  "w": 256,
+  "h": 144,
+  "frames": 1,
+  "fw": 256,
+  "fh": 144,
+  "desc": "Marco cálido (momento bueno)"
+ }
+]
