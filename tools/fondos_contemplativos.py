@@ -47,7 +47,9 @@ def clamp(v):
 class Pintor:
     """Lienzo con la luz de una hora. prof: 0 cerca .. 1 lejos (cuánta bruma)."""
 
-    def __init__(self, luz, prof=0.0, mult=None, envolver=False):
+    def __init__(self, luz, prof=0.0, mult=None, envolver=False, animados=False):
+        # animados=True: las copas de los árboles (y ramas) van a dos capas aparte, cuadro A y B, que el juego alterna (viento)
+        self.anim = [Pintor(luz, prof, mult, envolver), Pintor(luz, prof, mult, envolver)] if animados else None
         self.L = LUZ[luz]
         self.prof = prof
         self.mult = mult or self.L["mult"]
@@ -188,19 +190,32 @@ def antena(p, x, y, h=9):
 
 
 def arbol(p, cx, base, r=10, tono=(64, 112, 56)):
-    """Árbol de 3 tonos: sombra, base, luz."""
+    """Árbol de 3 tonos: sombra, base, luz. Si el lienzo tiene capas animadas, la copa va ahí en dos cuadros (el B mecido 1 px)."""
     tronco = p.c((86, 60, 40))
     p.rect(cx - 1, base - r, cx + 1, base, tronco)
+    destinos = [(p.anim[0], 0), (p.anim[1], 1)] if p.anim else [(p, 0)]
+    for q, f in destinos:
+        _copa(q, cx + f, base, r, tono, f)
+
+
+def _copa(p, cx, base, r, tono, f):
     base_c, sombra_c, luz_c = p.c(tono), p.c(oscuro(tono, 0.7)), p.c(claro(tono, 0.25))
     p.elipse(cx - r, base - 2 * r - 4, cx + r, base - 4, sombra_c)
-    p.elipse(cx - r + 1, base - 2 * r - 5, cx + r - 2, base - 7, base_c)
+    p.elipse(cx - r + 1, base - 2 * r - 5 + f, cx + r - 2, base - 7, base_c)
     lado = p.L["lado"]
-    hx = cx + (r // 3) * lado
-    p.elipse(hx - r // 2, base - 2 * r - 4, hx + r // 2, base - r - 4, luz_c)
+    hx = cx + (r // 3) * lado - f
+    p.elipse(hx - r // 2, base - 2 * r - 4 + f, hx + r // 2, base - r - 4, luz_c)
+    rr = random.Random(cx * 7 + base)
+    for _ in range(r):                                     # hojitas sueltas en el borde (cambian de lugar entre cuadros)
+        a = rr.random() * 6.28
+        import math
+        x = int(cx + math.cos(a) * (r - 1)) + (f if math.cos(a) > 0 else 0)
+        y = int(base - r - 4 + math.sin(a) * (r - 1))
+        p.px(x, y, luz_c if rr.random() < 0.5 else sombra_c)
     if p.borde():
         b = p.c(p.borde(), extra=0.1)
         for k in range(5):
-            p.px(cx + lado * (r - 2) - lado * k, base - 2 * r + k - 1, b)
+            p.px(cx + lado * (r - 2) - lado * k, base - 2 * r + k - 1 + f, b)
 
 
 def ropa_tendida(p, x0, x1, y, rnd):
@@ -313,7 +328,7 @@ def trayecto(luz, capa):
         p.rect(0, 96, W - 1, H - 1, p.c((96, 104, 130)))
         return p
     if capa == "medio":
-        p = Pintor(luz, prof=0.12, envolver=True)
+        p = Pintor(luz, prof=0.12, envolver=True, animados=True)
         suelo = 118
         x = 0
         tops = []
@@ -398,7 +413,7 @@ def ventana(luz, capa):
         p.rect(0, 128, W - 1, H - 1, p.c((100, 106, 128)))
         return p
     if capa == "medio":
-        p = Pintor(luz, prof=0.14, envolver=True)
+        p = Pintor(luz, prof=0.14, envolver=True, animados=True)
         # cúpula de la iglesia del barrio
         cx = 236
         p.rect(cx - 10, 96, cx + 10, 130, p.c((214, 196, 166)))
@@ -493,7 +508,7 @@ def banca(luz, capa):
         p.rect(0, 122, W - 1, H - 1, p.c((90, 104, 96)))
         return p
     if capa == "medio":
-        p = Pintor(luz, prof=0.1, envolver=True)
+        p = Pintor(luz, prof=0.1, envolver=True, animados=True)
         suelo = 140
         # edificio de la escuela, al otro lado del patio
         x0, x1, top = 40, 280, 82
@@ -542,8 +557,8 @@ def banca(luz, capa):
         p.rect(cx - 10, suelo - 56, cx, suelo - 50, p.c((200, 60, 50)))
         p.rect(cx - 12, suelo - 47, cx - 2, suelo - 46, p.c((220, 90, 40)))
         return p
-    # cerca: la banca y una rama encima
-    p = Pintor(luz)
+    # cerca: la banca y una rama encima (la rama va en dos cuadros aparte para que se mezca)
+    p = Pintor(luz, animados=True)
     tabla, tabla_s, tabla_l = (136, 84, 52), (96, 58, 36), (176, 118, 76)
     for k, yy in enumerate((160, 168)):
         p.rect(0, yy, W - 1, yy + 6, p.c(tabla))
@@ -556,20 +571,21 @@ def banca(luz, capa):
     p.rect(34, 148, 54, 156, p.c((30, 40, 70)))
     p.rect(42, 134, 46, 136, p.c((30, 40, 70)))
     p.rect(36, 150, 52, 150, p.c((200, 180, 90)))       # cierre
-    # rama que entra por arriba a la derecha
-    c_rama = p.c((80, 58, 40))
-    p.linea([(W, 6), (260, 14), (220, 10), (190, 18)], c_rama, 3)
+    # rama que entra por arriba a la derecha: cuadro A y cuadro B (la punta baja 1 px y las hojas se corren)
     hojas = [(70, 120, 58), (52, 92, 44), (100, 150, 74)]
-    rr = random.Random(4)
-    for _ in range(70):
-        x = rr.randint(180, W + 4)
-        y = rr.randint(0, 30) + max(0, (W - x)) // 14
-        t = rr.choice(hojas)
-        p.elipse(x - 4, y - 3, x + 4, y + 3, p.c(t))
-    for _ in range(30):
-        x = rr.randint(186, W)
-        y = rr.randint(0, 26)
-        p.px(x, y, p.c(claro(hojas[2], 0.3)))
+    for f, q in enumerate(p.anim):
+        c_rama = q.c((80, 58, 40))
+        q.linea([(W, 6), (260, 14 + f), (220, 10 + f), (190, 18 + f * 2)], c_rama, 3)
+        rr = random.Random(4)
+        for _ in range(70):
+            x = rr.randint(180, W + 4)
+            y = rr.randint(0, 30) + max(0, (W - x)) // 14
+            caida = f * (1 + (W - x) // 60)              # cuanto más a la punta, más se mueve
+            q.elipse(x - 4 - f, y - 3 + caida, x + 4 - f, y + 3 + caida, q.c(rr.choice(hojas)))
+        for _ in range(30):
+            x = rr.randint(186, W)
+            y = rr.randint(0, 26) + f * (1 + (W - x) // 60)
+            q.px(x - f, y, q.c(claro(hojas[2], 0.3)))
     return p
 
 
@@ -598,14 +614,14 @@ def main():
     for esc, fn in ESCENAS.items():
         for suf, luz in VARIANTES:
             for capa in ("lejos", "medio", "cerca"):
-                p = fn(luz, capa)
-                if capa == "cerca" and "lluvia" in suf and esc in ("ventana", "trayecto"):
-                    rnd = random.Random(hash(suf) & 0xffff)
-                    huecos = [(62, 18, 258, 132)] if esc == "ventana" else [(14, 20, 154, 124), (166, 20, 306, 124)]
-                    for h in huecos:
-                        gotas(p, h, rnd)
+                p = fn(luz, capa)                     # la lluvia ya no va pintada: el juego la anima encima
                 p.guardar(os.path.join(SAL, "ysd_cont_%s_%s_%s.png" % (esc, capa, suf)))
                 hechos += 1
+                if p.anim:                            # medio -> arboles/arboles2 ; cerca de la banca -> rama/rama2
+                    nom = "arboles" if capa == "medio" else "rama"
+                    p.anim[0].guardar(os.path.join(SAL, "ysd_cont_%s_%s_%s.png" % (esc, nom, suf)))
+                    p.anim[1].guardar(os.path.join(SAL, "ysd_cont_%s_%s2_%s.png" % (esc, nom, suf)))
+                    hechos += 2
     # las imágenes genéricas viejas (sin hora) quedan como respaldo: se sobrescriben con la versión de mañana
     for esc, fn in ESCENAS.items():
         for capa in ("lejos", "medio", "cerca"):
@@ -629,8 +645,10 @@ def previews():
                 franja = cielo.crop((0, 358, 640, 360)).resize((640, dy))
                 lienzo.alpha_composite(franja, (0, 360 - dy))
                 lienzo.alpha_composite(cielo, (0, -dy))
-            for capa in ("lejos", "medio", "cerca"):
-                lienzo.alpha_composite(Image.open(os.path.join(SAL, "ysd_cont_%s_%s_%s.png" % (esc, capa, hora))).convert("RGBA"))
+            for capa in ("lejos", "medio", "arboles", "cerca", "rama"):
+                f = os.path.join(SAL, "ysd_cont_%s_%s_%s.png" % (esc, capa, hora))
+                if os.path.exists(f):
+                    lienzo.alpha_composite(Image.open(f).convert("RGBA"))
             hoja.paste(lienzo.convert("RGB"), (640 * i, 0))
         hoja.save(os.path.join(out, "%s.png" % esc))
         hoja2 = Image.new("RGB", (640 * 2, 360), (0, 0, 0))
@@ -638,8 +656,10 @@ def previews():
             cielo = Image.open(os.path.join(SAL, "ysd_cont_cielo_%s.png" % suf)).convert("RGBA")
             lienzo = Image.new("RGBA", (640, 360), (0, 0, 0, 255))
             lienzo.alpha_composite(cielo)
-            for capa in ("lejos", "medio", "cerca"):
-                lienzo.alpha_composite(Image.open(os.path.join(SAL, "ysd_cont_%s_%s_%s.png" % (esc, capa, suf))).convert("RGBA"))
+            for capa in ("lejos", "medio", "arboles", "cerca", "rama"):
+                f = os.path.join(SAL, "ysd_cont_%s_%s_%s.png" % (esc, capa, suf))
+                if os.path.exists(f):
+                    lienzo.alpha_composite(Image.open(f).convert("RGBA"))
             hoja2.paste(lienzo.convert("RGB"), (640 * i, 0))
         hoja2.save(os.path.join(out, "%s_lluvia.png" % esc))
     print("previews en", os.path.abspath(out))

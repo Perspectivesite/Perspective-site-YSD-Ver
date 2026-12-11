@@ -110,13 +110,88 @@
   var PERMANENCIA = 6000;
   var VELOCIDAD = { trayecto: [0.004, 0.045] };
   Cont.SOL_ARRIBA = 190;   // px que sube el cielo de mañana/tarde para que se vea el sol (0 = como lo pintaste)
+  // Vidrios de cada escena (en píxeles de la pantalla): ahí resbalan las gotas cuando llueve.
+  var VIDRIOS = { ventana: [[124, 36, 516, 264]], trayecto: [[28, 40, 308, 248], [332, 40, 612, 248]] };
+  var VIENTO = { trayecto: 0.45, ventana: 0.1, banca: 0.16 };
+  // Nubes en pixel art (se dibujan a media resolución y se amplían x2 sin suavizar)
+  function nubeSprite(sem, ancho) {
+    var c = document.createElement("canvas"), w = ancho, h = Math.round(ancho * 0.34); c.width = w; c.height = h;
+    var g = c.getContext("2d"), rnd = function (k) { var x = Math.sin(sem * 91.7 + k * 12.3) * 9137.1; return x - Math.floor(x); };
+    g.fillStyle = "#fff";
+    for (var k = 0; k < 7; k++) {
+      var r = h * (0.28 + rnd(k) * 0.22), x = r + rnd(k + 9) * (w - 2 * r), y = h - r - rnd(k + 20) * h * 0.25;
+      g.beginPath(); g.arc(Math.round(x), Math.round(y), Math.round(r), 0, 6.3); g.fill();
+    }
+    g.fillRect(Math.round(h * 0.3), h - Math.round(h * 0.3), w - Math.round(h * 0.6), Math.round(h * 0.3));
+    return c;
+  }
+  var NUBES = null;
+  function colorNube(hora, clima) {
+    if (clima === "lluvia") return hora === "noche" ? [40, 46, 64, 0.85] : [96, 104, 122, 0.8];
+    if (clima === "nublado") return hora === "noche" ? [52, 58, 84, 0.75] : [196, 200, 210, 0.75];
+    return hora === "noche" ? [60, 70, 110, 0.5] : hora === "tarde" ? [255, 178, 160, 0.6] : [255, 244, 228, 0.7];
+  }
+
   Cont.mostrar = function (escena, cb, quedarNegro) {
     var hora = Mu.amb.hora, clima = Y.clima(), t0 = 0, hecho = false, J = Y.J;
     var P = "ysd_cont_" + escena + "_", HC = "_" + hora + "_" + clima, H1 = "_" + hora;
+    function cadena(capa) { return [P + capa + HC, P + capa + H1, P + capa]; }
     var LCIELO = [P + "cielo" + HC, P + "cielo" + H1, P + "cielo", "ysd_cont_cielo" + HC, "ysd_cont_cielo" + H1];
-    var LLEJOS = [P + "lejos" + HC, P + "lejos" + H1, P + "lejos"], LCERCA = [P + "cerca" + HC, P + "cerca" + H1, P + "cerca"];
-    var LMEDIO = [P + "medio" + HC, P + "medio" + H1, P + "medio"];
+    var LLEJOS = cadena("lejos"), LMEDIO = cadena("medio"), LCERCA = cadena("cerca");
+    var LARB = [cadena("arboles"), cadena("arboles2")], LRAMA = [cadena("rama"), cadena("rama2")];
     var VEL = VELOCIDAD[escena] || [0, 0];       // px por ms de la capa lejana y la media (el camión avanza; la ventana y la banca no)
+    var llueve = clima === "lluvia", mv0 = !Motor.reducirMovimiento;
+    // --- partículas propias de esta escena ---
+    var lluvia = llueve ? Mu.crearLluvia({ ancho: W, alto: H, densidad: escena === "banca" ? 260 : 220, viento: VIENTO[escena], cae: "lado",
+      sueloY0: escena === "banca" ? 282 : null, sueloY1: escena === "banca" ? 312 : null }) : null;
+    var vidrio = [];                               // gotas en el vidrio: se quedan un rato y luego resbalan dejando rastro
+    if (llueve && VIDRIOS[escena]) VIDRIOS[escena].forEach(function (r) { for (var k = 0; k < 26; k++) vidrio.push(gotaVidrio(r, true)); });
+    function gotaVidrio(r, cualquiera) {
+      return { r: r, x: r[0] + 3 + Math.random() * (r[2] - r[0] - 6), y: cualquiera ? r[1] + Math.random() * (r[3] - r[1]) : r[1] + Math.random() * 30,
+        quieta: 400 + Math.random() * 3000, v: 0, rastro: 0, tam: Math.random() < 0.3 ? 2 : 1 };
+    }
+    if (!NUBES) NUBES = [nubeSprite(1, 70), nubeSprite(2, 54), nubeSprite(3, 90), nubeSprite(4, 62), nubeSprite(5, 80)];
+    var nNubes = clima === "soleado" ? 3 : clima === "nublado" ? 5 : 6, cn = colorNube(hora, clima);
+    var nubes = [];
+    for (var k = 0; k < nNubes; k++) nubes.push({ s: NUBES[k % NUBES.length], x: Math.random() * W, y: 10 + Math.random() * (escena === "banca" ? 120 : 110), v: 0.004 + Math.random() * 0.006 });
+    var tinte = document.createElement("canvas"); tinte.width = 200; tinte.height = 70;
+    var pajaros = [], proxPajaros = 1500 + Math.random() * 3000, hojas = [], estrellas = [], fugaz = null, relampago = 0, proxRelampago = 6000 + Math.random() * 9000;
+    if (hora === "noche" && !llueve) for (k = 0; k < 16; k++) estrellas.push({ x: Math.random() * W, y: Math.random() * 150, f: Math.random() * 6.28, v: 0.002 + Math.random() * 0.004 });
+
+    function actualizar(dt) {
+      t0 += dt; if (!mv0) return;
+      if (lluvia) lluvia.paso(dt);
+      vidrio.forEach(function (g, i) {
+        if (g.quieta > 0) { g.quieta -= dt; if (g.quieta <= 0) g.v = 30 + Math.random() * 60; return; }
+        g.y += g.v * dt / 1000; g.rastro = Math.min(14, g.rastro + g.v * dt / 1000);
+        g.x += Math.sin(g.y / 9) * 0.05;
+        if (g.y > g.r[3]) vidrio[i] = gotaVidrio(g.r, false);
+      });
+      nubes.forEach(function (n) { n.x += n.v * dt * (escena === "trayecto" ? 2.2 : 1); if (n.x > W + 20) { n.x = -n.s.width * 2 - 10; n.y = 10 + Math.random() * 110; } });
+      if (hora !== "noche" && !llueve) {
+        proxPajaros -= dt;
+        if (proxPajaros <= 0) {                        // una parvada de 2 a 4 pájaros cruza el cielo
+          var n = 2 + Math.floor(Math.random() * 3), y = 30 + Math.random() * 90, dir = Math.random() < 0.5 ? 1 : -1;
+          for (var b = 0; b < n; b++) pajaros.push({ x: dir > 0 ? -20 - b * 16 : W + 20 + b * 16, y: y + (b % 2) * 8 + b * 3, v: dir * (0.05 + Math.random() * 0.015), f: Math.random() * 6 });
+          proxPajaros = 7000 + Math.random() * 9000;
+        }
+      }
+      pajaros = pajaros.filter(function (p) { p.x += p.v * dt; p.f += dt / 120; return p.x > -60 && p.x < W + 60; });
+      if (escena === "banca" && !llueve && Math.random() < dt / 1400)          // hojas que se desprenden de la rama
+        hojas.push({ x: 420 + Math.random() * 200, y: 30 + Math.random() * 30, vx: -0.02 - Math.random() * 0.03, vy: 0.025 + Math.random() * 0.02, f: Math.random() * 6 });
+      hojas = hojas.filter(function (h) { h.x += h.vx * dt + Math.sin(h.f) * 0.3; h.y += h.vy * dt; h.f += dt / 300; return h.y < 300; });
+      estrellas.forEach(function (e) { e.f += e.v * dt; });
+      if (hora === "noche" && !llueve) {
+        if (!fugaz && Math.random() < dt / 16000) fugaz = { x: 80 + Math.random() * 400, y: 10 + Math.random() * 60, t: 0 };
+        if (fugaz) { fugaz.t += dt; if (fugaz.t > 700) fugaz = null; }
+      }
+      if (llueve) { proxRelampago -= dt; if (proxRelampago <= 0) { relampago = 1; proxRelampago = 9000 + Math.random() * 14000; } relampago = Math.max(0, relampago - dt / 260); }
+    }
+    function capaScroll(ctx, img, vel, t) {
+      if (!img) return;
+      var o = Math.floor((t * vel) % W); ctx.drawImage(img, -o, 0); if (o) ctx.drawImage(img, W - o, 0);
+    }
+
     function cerrar() {
       if (hecho || t0 < PERMANENCIA) return; hecho = true;   // los primeros 6 s no se puede salir
       Mu.fundido(true, 300, function () { Mu.modo = null; if (quedarNegro) { if (cb) cb(); } else Mu.fundido(false, 300, function () { if (cb) cb(); }); });
@@ -125,48 +200,65 @@
     Mu.fundido(true, 300, function () {
       Mu.fundido(false, 300, null);
       Mu.modo = {
-        actualizar: function (dt) { t0 += dt; },
+        actualizar: actualizar,
         tecla: function (ev) { if (ev.key === "Tab") return false; cerrar(); return true; },
         clic: cerrar,
         dibujar: function (ctx) {
-          var mv = Motor.reducirMovimiento ? 0 : 1, t = J.t, cielo = contElegir(LCIELO), lejos = contElegir(LLEJOS), cerca = contElegir(LCERCA), medio = contElegir(LMEDIO);
+          var mv = mv0 ? 1 : 0, t = J.t, cielo = contElegir(LCIELO), lejos = contElegir(LLEJOS), cerca = contElegir(LCERCA), medio = contElegir(LMEDIO);
+          var viento = llueve ? 380 : 750, cuadro = mv ? Math.floor(t / viento) % 2 : 0;
+          var arb = contElegir(LARB[cuadro]) || contElegir(LARB[0]), rama = contElegir(LRAMA[cuadro]) || contElegir(LRAMA[0]);
+          ctx.imageSmoothingEnabled = false;
+          // 1. cielo
           if (cielo) {
             // el sol de mañana y tarde está pegado al borde de abajo y los edificios lo tapan: subimos la imagen (Cont.SOL_ARRIBA px)
-            var dy = hora !== "noche" && clima !== "lluvia" ? Cont.SOL_ARRIBA : 0;
+            var dy = hora !== "noche" && !llueve ? Cont.SOL_ARRIBA : 0;
             if (dy) ctx.drawImage(cielo, 0, cielo.height - 2, cielo.width, 2, 0, H - dy, W, dy);
             ctx.drawImage(cielo, 0, -dy);
           } else {
-          var c = CIELO[hora] || CIELO.tarde, g = ctx.createLinearGradient(0, 0, 0, H);
-          g.addColorStop(0, c[0]); g.addColorStop(1, c[1]);
-          ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-          if (clima === "soleado" && hora !== "noche") { ctx.fillStyle = "#fff6c8"; ctx.beginPath(); ctx.arc(480, 90 + (hora === "tarde" ? -20 : 40), 34, 0, 6.3); ctx.fill(); }
-          if (hora === "noche") { ctx.fillStyle = "#e8ecff"; ctx.beginPath(); ctx.arc(150, 80, 22, 0, 6.3); ctx.fill(); ctx.fillStyle = "#e8ecff"; for (var i = 0; i < 24; i++) ctx.fillRect((i * 83) % W, (i * 37) % 160, 2, 2); }
-          // nubes
-          var nub = clima === "soleado" ? 3 : 7;
-          ctx.fillStyle = clima === "lluvia" ? "rgba(90,100,125,.9)" : clima === "nublado" ? "rgba(170,176,190,.95)" : "rgba(255,255,255,.85)";
-          for (var n = 0; n < nub; n++) {
-            var cx = ((n * 190 + t * 0.012 * mv * (1 + n % 3 * 0.4)) % (W + 240)) - 120, cy = 40 + (n * 47) % 120;
-            ctx.beginPath(); ctx.ellipse(cx, cy, 60, 16, 0, 0, 6.3); ctx.ellipse(cx + 28, cy - 8, 36, 14, 0, 0, 6.3); ctx.fill();
+            var c = CIELO[hora] || CIELO.tarde, g = ctx.createLinearGradient(0, 0, 0, H);
+            g.addColorStop(0, c[0]); g.addColorStop(1, c[1]); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
           }
+          // 2. estrellas que titilan, estrella fugaz
+          estrellas.forEach(function (e) { var a = 0.35 + 0.65 * Math.abs(Math.sin(e.f)); ctx.fillStyle = "rgba(240,244,255," + a.toFixed(2) + ")"; ctx.fillRect(Math.round(e.x), Math.round(e.y), 2, 2); });
+          if (fugaz) { var fp = fugaz.t / 700; ctx.fillStyle = "rgba(255,255,255," + (1 - fp).toFixed(2) + ")"; for (var q = 0; q < 10; q++) ctx.fillRect(Math.round(fugaz.x + fp * 160 - q * 4), Math.round(fugaz.y + fp * 50 - q * 1.25), 2, 1); }
+          // 3. nubes que se mueven
+          nubes.forEach(function (n) {
+            var tc = tinte.getContext("2d"); tinte.width = n.s.width; tinte.height = n.s.height;
+            tc.drawImage(n.s, 0, 0); tc.globalCompositeOperation = "source-in"; tc.fillStyle = "rgb(" + cn[0] + "," + cn[1] + "," + cn[2] + ")"; tc.fillRect(0, 0, tinte.width, tinte.height);
+            ctx.globalAlpha = cn[3]; ctx.drawImage(tinte, Math.round(n.x), Math.round(n.y), n.s.width * 2, n.s.height * 2); ctx.globalAlpha = 1;
+          });
+          // 4. pájaros (2 cuadros: alas arriba / abajo)
+          pajaros.forEach(function (p) {
+            var x = Math.round(p.x), y = Math.round(p.y + Math.sin(p.f * 0.5) * 3), arriba = Math.sin(p.f) > 0;
+            ctx.fillStyle = hora === "tarde" ? "#3a2440" : "#2e3346";
+            ctx.fillRect(x - 1, y, 2, 2);
+            if (arriba) { ctx.fillRect(x - 5, y - 2, 4, 2); ctx.fillRect(x + 1, y - 2, 4, 2); ctx.fillRect(x - 7, y - 4, 2, 2); ctx.fillRect(x + 5, y - 4, 2, 2); }
+            else { ctx.fillRect(x - 5, y, 4, 2); ctx.fillRect(x + 1, y, 4, 2); ctx.fillRect(x - 7, y + 2, 2, 2); ctx.fillRect(x + 5, y + 2, 2, 2); }
+          });
+          // 5. lejos y medio (el camión avanza), árboles con viento
+          capaScroll(ctx, lejos, VEL[0] * mv, t);
+          capaScroll(ctx, medio, VEL[1] * mv, t);
+          capaScroll(ctx, arb, VEL[1] * mv, t);
+          // 6. lluvia de afuera (detrás del vidrio en la ventana y el camión; en la banca va adelante, después)
+          if (lluvia && escena !== "banca") lluvia.dibujar(ctx);
+          // 7. lo de cerca (marco, banca) y la rama
+          var temblor = mv && VEL[1] ? Math.round(Math.sin(t / 180) * 0.6) : 0;    // en el camión, un temblor leve
+          if (cerca) ctx.drawImage(cerca, 0, temblor);
+          if (rama) ctx.drawImage(rama, 0, 0);
+          hojas.forEach(function (h) { ctx.fillStyle = Math.sin(h.f) > 0 ? "#7aa84c" : "#5c8a3c"; ctx.fillRect(Math.round(h.x), Math.round(h.y), 3, 2); });
+          if (lluvia && escena === "banca") lluvia.dibujar(ctx);
+          // 8. gotas en el vidrio
+          if (vidrio.length) {
+            vidrio.forEach(function (gv) {
+              ctx.save(); ctx.beginPath(); ctx.rect(gv.r[0], gv.r[1] + temblor, gv.r[2] - gv.r[0], gv.r[3] - gv.r[1]); ctx.clip();
+              var x = Math.round(gv.x), y = Math.round(gv.y) + temblor;
+              if (gv.rastro > 1) { ctx.fillStyle = "rgba(200,220,245,.22)"; ctx.fillRect(x, Math.round(y - gv.rastro), 1, Math.round(gv.rastro)); }
+              ctx.fillStyle = "rgba(225,238,255,.55)"; ctx.fillRect(x, y, gv.tam, gv.tam + 1);
+              ctx.fillStyle = "rgba(255,255,255,.7)"; ctx.fillRect(x, y, 1, 1);
+              ctx.restore();
+            });
           }
-          // capa lejana en bucle
-          if (lejos) { var o = Math.floor((t * VEL[0] * mv) % W); ctx.drawImage(lejos, -o, 0); if (o) ctx.drawImage(lejos, W - o, 0); }
-          if (medio) { var o2 = Math.floor((t * VEL[1] * mv) % W); ctx.drawImage(medio, -o2, 0); if (o2) ctx.drawImage(medio, W - o2, 0); }
-          // pájaros
-          if (!cielo && clima === "soleado" && hora !== "noche" && mv) {
-            ctx.strokeStyle = "#0b0f1a"; ctx.lineWidth = 2;
-            for (var b = 0; b < 3; b++) {
-              var bx = ((t * 0.04 + b * 220) % (W + 80)) - 40, by = 70 + b * 26 + Math.sin(t / 300 + b) * 4;
-              ctx.beginPath(); ctx.moveTo(bx - 7, by); ctx.lineTo(bx, by + 4); ctx.lineTo(bx + 7, by); ctx.stroke();
-            }
-          }
-          if (cerca) ctx.drawImage(cerca, 0, mv && VEL[1] ? Math.round(Math.sin(t / 180) * 0.6) : 0);    // en el camión, un temblor leve
-          if (clima === "lluvia" && !cielo) {
-            ctx.strokeStyle = "rgba(191,234,255,.5)"; ctx.beginPath();
-            for (var r = 0; r < 120; r++) { var rx = (r * 97 + t * 0.05 * mv) % (W + 20), ry = (r * 53 + t * 0.5 * mv) % H; ctx.moveTo(rx, ry); ctx.lineTo(rx - 2, ry + 9); }
-            ctx.stroke();
-          }
-          if (hora === "noche" && !cielo) { ctx.fillStyle = "rgba(11,15,40,.25)"; ctx.fillRect(0, 0, W, H); }
+          if (relampago > 0) { ctx.fillStyle = "rgba(230,236,255," + (relampago * 0.35).toFixed(2) + ")"; ctx.fillRect(0, 0, W, H); }
           // texto (Cont.sinTexto = true lo quita: tools/entregar_bases.py lo usa para sacar las imágenes limpias)
           if (!Cont.sinTexto) {
             ctx.fillStyle = "rgba(11,15,26,.7)"; ctx.fillRect(0, H - 54, W, 54);

@@ -98,6 +98,7 @@
   function fondoListo() { var o = imgs[E.mapa]; return !!(o && o.fondo); }
   Mu.cuandoListo = function (cb) { if (!Mu.cargando) cb(); else esperando.push(cb); };
 
+  Mu._reiniciarLluvia = function () { lluviaMundo = null; };
   Mu.cargarMapa = function (nombre, tx, ty, dir) {
     nombre = Mu.sala(nombre);
     M = D.mapas[nombre]; E.mapa = nombre;
@@ -126,7 +127,7 @@
   Mu.ir = function (nombre, tx, ty, dir, cb) {
     if (E.trans) return;
     var previo = E.mapa;
-    E.trans = true; teclas = Mu.teclas = {};
+    E.trans = true;     // las teclas (o el joystick) que traías se conservan: si venías corriendo, sigues corriendo en la otra sala
     Y.Audio.sfx("puerta");
     Mu.fundido(true, 180, function () {
       Mu.cargarMapa(nombre, tx, ty, dir);
@@ -382,7 +383,7 @@
   function lugaresContemplar(ctx, cam) {
     var q = Y.s, t = Motor.reducirMovimiento ? 0 : J.t;
     (M.eventos || []).forEach(function (ev) {
-      if (ev.tipo !== "contemplar") return;
+      if (ev.tipo !== "contemplar" || !(Mu.contDisponible && Mu.contDisponible(ev))) return;
       var visto = q && q.hoy && q.hoy.desc && q.hoy.desc[ev.x + "_" + ev.y];
       var cx = Math.round((ev.x + (ev.w || 1) / 2) * T - cam.x), cy = Math.round(ev.y * T - 14 - cam.y + Math.sin(t / 400) * 3);
       var a = visto ? 0.35 : 0.65 + 0.35 * Math.sin(t / 300), r = 5 + (visto ? 0 : Math.sin(t / 300));
@@ -445,6 +446,111 @@
     });
   }
 
+  /* ---------- Lluvia con partículas: gotas en dos profundidades, salpicaduras al caer y ráfagas de viento ---------- */
+  // o: { ancho, alto, densidad (gotas/s), viento (vx por vy), cae: "suelo" (vista de arriba: cada gota cae un tramo y salpica)
+  //      o "lado" (vista de lado: cruza toda la pantalla y salpica en la franja [sueloY0, sueloY1]) }
+  Mu.crearLluvia = function (o) {
+    var gotas = [], salp = [], acum = 0, tt = 0;
+    function nueva(enCualquierY) {
+      var cerca = Math.random() < 0.55, vy = (cerca ? 620 : 380) + Math.random() * 120;
+      var y0 = o.cae === "suelo" ? (enCualquierY ? Math.random() * o.alto : -20) - 30 : -20 - Math.random() * 40;
+      var fin = o.cae === "suelo" ? y0 + 40 + Math.random() * 110 : (o.sueloY0 != null ? o.sueloY0 + Math.random() * (o.sueloY1 - o.sueloY0) : o.alto + 20);
+      return { x: Math.random() * (o.ancho + 80) - 40, y: y0, vy: vy, cerca: cerca, fin: fin, largo: cerca ? 9 + Math.random() * 5 : 5 + Math.random() * 3 };
+    }
+    return {
+      paso: function (dt) {
+        dt = Math.min(dt, 60); tt += dt;
+        var viento = (o.viento || 0.12) * (1 + 0.5 * Math.sin(tt / 2300));
+        acum += (o.densidad || 140) * dt / 1000;
+        while (acum >= 1) { acum--; gotas.push(nueva(false)); }
+        if (!gotas.length) for (var k = 0; k < (o.densidad || 140) * 0.5; k++) gotas.push(nueva(true));
+        for (var i = gotas.length - 1; i >= 0; i--) {
+          var g = gotas[i]; g.y += g.vy * dt / 1000; g.x -= g.vy * viento * dt / 1000;
+          if (g.y >= g.fin) {
+            if (g.cerca || Math.random() < 0.4) salp.push({ x: g.x, y: g.fin, t: 0, cerca: g.cerca });
+            gotas.splice(i, 1);
+          }
+        }
+        for (var j = salp.length - 1; j >= 0; j--) { salp[j].t += dt; if (salp[j].t > 220) salp.splice(j, 1); }
+        this.viento = viento;
+      },
+      dibujar: function (ctx, ox, oy, alfa) {
+        ox = ox || 0; oy = oy || 0; alfa = alfa == null ? 1 : alfa;
+        var v = this.viento || 0.12;
+        gotas.forEach(function (g) {
+          ctx.fillStyle = g.cerca ? "rgba(214,230,255," + (0.7 * alfa).toFixed(2) + ")" : "rgba(186,206,240," + (0.38 * alfa).toFixed(2) + ")";
+          var x = Math.round(g.x + ox), y = Math.round(g.y + oy), n = Math.round(g.largo);
+          for (var k = 0; k < n; k += 2) ctx.fillRect(x + Math.round(v * k), y - k, 1, 2);      // trazo en píxeles, inclinado por el viento
+        });
+        salp.forEach(function (sp) {
+          var x = Math.round(sp.x + ox), y = Math.round(sp.y + oy), f = sp.t < 70 ? 0 : sp.t < 150 ? 1 : 2, a = (1 - sp.t / 220) * (sp.cerca ? 0.8 : 0.5) * alfa;
+          ctx.fillStyle = "rgba(220,234,255," + a.toFixed(2) + ")";
+          if (f === 0) ctx.fillRect(x, y - 1, 1, 2);
+          else if (f === 1) { ctx.fillRect(x - 2, y - 2, 1, 1); ctx.fillRect(x + 2, y - 2, 1, 1); ctx.fillRect(x - 1, y, 3, 1); }
+          else { ctx.fillRect(x - 3, y, 2, 1); ctx.fillRect(x + 2, y, 2, 1); }
+        });
+      }
+    };
+  };
+  var lluviaMundo = null, tLluvia = 0;
+  function lloverMundo(ctx) {
+    if (Motor.reducirMovimiento) return llover(ctx);
+    if (!lluviaMundo) lluviaMundo = Mu.crearLluvia({ ancho: W, alto: H, densidad: 260, viento: 0.12, cae: "suelo" });
+    var ahora = J.t, dt = tLluvia ? ahora - tLluvia : 16; tLluvia = ahora;
+    lluviaMundo.paso(dt); lluviaMundo.dibujar(ctx);
+  }
+
+  /* ---------- Charcos con reflejo (afuera, cuando llueve), como en Waterfall ---------- */
+  var PISO_CHARCO = { 20: 1, 25: 1, 26: 1, 36: 1, 42: 1, 19: 1 };
+  function charcosDeSala() {
+    var r = [], h;
+    for (var y = 1; y < M.h - 1; y++) for (var x = 1; x < M.w - 1; x++) {
+      if (solido(x, y) || !PISO_CHARCO[M.suelo[y][x]] || M.deco[y][x]) continue;
+      h = Math.sin(x * 12.9898 + y * 78.233 + M.w * 3.1) * 43758.5453; h -= Math.floor(h);
+      if (h > 0.11) continue;
+      if (r.some(function (c) { return Math.abs(c.tx - x) < 3 && Math.abs(c.ty - y) < 2; })) continue;
+      if ((M.puertas || []).some(function (p) { return x >= p.x - 1 && x <= p.x + p.w && y >= p.y - 1 && y <= p.y + p.h; })) continue;
+      var k = (h * 1000) % 1;
+      r.push({ tx: x, ty: y, cx: x * T + 16 + Math.round((k - 0.5) * 10), cy: y * T + 18, rx: 18 + Math.round(k * 12), ry: 7 + Math.round(k * 3), ondas: [], prox: 0 });
+    }
+    return r;
+  }
+  function charcos(ctx, cam, figuras) {
+    var a = Mu.amb;
+    if (!Mu.ambiente || !a.exterior || a.clima !== "lluvia") return;
+    if (!M._charcos) M._charcos = charcosDeSala();
+    var t = J.t;
+    M._charcos.forEach(function (c) {
+      var x = c.cx - cam.x, y = c.cy - cam.y;
+      if (x < -40 || y < -40 || x > VW + 40 || y > VH + 40) return;
+      ctx.save();
+      ctx.beginPath(); ctx.ellipse(x, y, c.rx, c.ry, 0, 0, 6.3);
+      ctx.fillStyle = a.hora === "noche" ? "rgba(30,40,70,.6)" : "rgba(70,90,120,.5)"; ctx.fill();
+      ctx.clip();
+      ctx.globalAlpha = 0.5;                                    // reflejo de quien esté parado justo arriba del charco
+      figuras.forEach(function (f) {
+        if (Math.abs(f.x - c.cx) > c.rx + 12 || f.y < c.cy - c.ry - 26 || f.y > c.cy + c.ry + 2) return;
+        var pie = f.y - cam.y - 1;
+        ctx.save(); ctx.translate(0, 2 * pie); ctx.scale(1, -1); f.pintar(); ctx.restore();
+      });
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = "rgba(220,235,255,.22)";                // brillo del cielo en el agua
+      ctx.fillRect(Math.round(x - c.rx + 3), Math.round(y - c.ry + 1), Math.round(c.rx * 0.8), 1);
+      if (!Motor.reducirMovimiento) {                           // ondas de las gotas
+        if (t > c.prox) { c.ondas.push({ x: (Math.random() - 0.5) * c.rx * 1.4, y: (Math.random() - 0.5) * c.ry, t0: t }); c.prox = t + 250 + Math.random() * 600; }
+        c.ondas = c.ondas.filter(function (o) { return t - o.t0 < 700; });
+        c.ondas.forEach(function (o) {
+          var p = (t - o.t0) / 700;
+          ctx.strokeStyle = "rgba(220,235,255," + (0.5 * (1 - p)).toFixed(2) + ")"; ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.ellipse(Math.round(x + o.x), Math.round(y + o.y), 1 + p * 6, 0.5 + p * 2.2, 0, 0, 6.3); ctx.stroke();
+        });
+      }
+      ctx.restore();
+      ctx.strokeStyle = "rgba(200,220,255,.18)"; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.ellipse(x, y, c.rx, c.ry, 0, 3.4, 6.0); ctx.stroke();
+    });
+  }
+
   function llover(ctx) {
     var t = J.t, n = Motor.reducirMovimiento ? 40 : 110;
     ctx.strokeStyle = "rgba(191,234,255,.45)"; ctx.lineWidth = 1; ctx.beginPath();
@@ -488,6 +594,7 @@
   /* ---------- Ambiente (capas de luz y sombra encima de los tiles; ?amb=0 lo apaga para comparar) ---------- */
   Mu.ambiente = !/[?&]amb=0/.test(location.search);
   // Sombra de contacto: el piso que toca una pared o un mueble se oscurece hacia ese lado. Se hornea una vez por sala.
+  var VALLAS = { 22: 1, 47: 1, 48: 1, 53: 1, 54: 1, 55: 1, 56: 1, 79: 1 };
   function hornearSombras() {
     var c = document.createElement("canvas"); c.width = M.w * T; c.height = M.h * T;
     var g = c.getContext("2d"), x, y, ext = Mu.amb.exterior;
@@ -499,13 +606,24 @@
       gr.addColorStop(0, "rgba(10,8,20," + a + ")"); gr.addColorStop(1, "rgba(10,8,20,0)");
       g.fillStyle = gr; g.fillRect(x0, y0, w, h);
     }
+    // rejas y mallas no son «muebles»: dan sombra recta como una pared, no un óvalo por cada tile
+    function valla(x, y) { return !fuera(x, y) && !!VALLAS[M.deco[y][x]]; }
+    // muebles: una sola sombra por objeto (los tiles pegados en la misma fila se juntan: una banca de 2 tiles = 1 sombra)
+    for (y = 0; y < M.h; y++) {
+      for (x = 0; x < M.w; x++) {
+        if (!mueble(x, y) || valla(x, y) || solido(x, y + 1)) continue;
+        var x1 = x;
+        while (x1 + 1 < M.w && mueble(x1 + 1, y) && !valla(x1 + 1, y) && !solido(x1 + 1, y + 1)) x1++;
+        var ancho = (x1 - x + 1) * T;
+        g.fillStyle = "rgba(10,8,20," + (ext ? 0.24 : 0.2) + ")";
+        g.beginPath(); g.ellipse(x * T + ancho / 2, y * T + T - 1, ancho * 0.48, 5, 0, 0, 6.3); g.fill();
+        x = x1;
+      }
+    }
     for (y = 0; y < M.h; y++) for (x = 0; x < M.w; x++) {
       var px = x * T, py = y * T;
-      if (mueble(x, y) && !solido(x, y + 1)) {             // mueble o árbol: sombra suave pegada a su base
-        g.fillStyle = "rgba(10,8,20," + (ext ? 0.26 : 0.22) + ")";
-        g.beginPath(); g.ellipse(px + T / 2, py + T - 1, T * 0.5, 6, 0, 0, 6.3); g.fill();
-      }
       if (solido(x, y)) continue;
+      if (valla(x, y - 1)) banda(px, py, T, 8, 0, 8, 0.16);
       if (pared(x, y - 1)) banda(px, py, T, 14, 0, 14, ext ? 0.22 : 0.34);   // el piso que toca la pared de arriba
       if (pared(x - 1, y) && !ext) banda(px, py, 8, T, 8, 0, 0.18);
       if (pared(x + 1, y) && !ext) banda(px + T - 6, py, 6, T, -6, 0, 0.12);
@@ -645,12 +763,18 @@
       else sombraPie(ctx, n.x * T + 16 - cam.x, (n.y + 1) * T - 3 - cam.y);
       dibujarNpc(ctx, n, cam);
     } }; });
-    ents.push({ y: E.y, dibujar: function () {
-      sombraPie(ctx, E.x - cam.x, E.y - 3 - cam.y);
+    function pintarMC() {
       var q = cuadroWalk(mc, E.dir, E.mov, E.t / (130 / Mu.velocidad()));
       var dx = Math.round(E.x - 16 - cam.x), dy = Math.round(E.y - 46 - cam.y);
       if (q.flip) { ctx.save(); ctx.translate(dx + 32, dy); ctx.scale(-1, 1); ctx.drawImage(mc, q.c * 32, q.f * 48, 32, 48, 0, 0, 32, 48); ctx.restore(); }
       else ctx.drawImage(mc, q.c * 32, q.f * 48, 32, 48, dx, dy, 32, 48);
+    }
+    charcos(ctx, cam, [{ x: E.x, y: E.y, pintar: pintarMC }].concat(npcsAqui().map(function (n) {
+      return { x: n.x * T + 16, y: (n.y + 1) * T, pintar: function () { dibujarNpc(ctx, n, cam); } };
+    })));
+    ents.push({ y: E.y, dibujar: function () {
+      sombraPie(ctx, E.x - cam.x, E.y - 3 - cam.y);
+      pintarMC();
     } });
     ents.sort(function (a, b) { return a.y - b.y; }).forEach(function (e) { e.dibujar(); });
     if (!pintada) pintarImagen(ctx, hor.sobre, cam);
@@ -691,7 +815,6 @@
 
     // clima, hora, ruta
     var a = Mu.amb;
-    if (a.clima === "lluvia" && a.exterior) llover(ctx);
     if (a.clima === "soleado" && a.exterior && a.hora !== "noche" && !Motor.reducirMovimiento) {
       ctx.fillStyle = "rgba(255,240,180,.06)";
       for (var k = 0; k < 4; k++) { ctx.beginPath(); ctx.moveTo(60 + k * 170, 0); ctx.lineTo(120 + k * 170, 0); ctx.lineTo(60 + k * 170, H); ctx.lineTo(10 + k * 170, H); ctx.fill(); }
@@ -700,6 +823,7 @@
     multiplicar(ctx, TINTE_CLIMA[a.clima] || "#fff", 0.7);
     multiplicar(ctx, TINTE_RUTA[a.ruta] || "#fff", 0.6);
     luzFarolas(ctx, cam, a);
+    if (a.clima === "lluvia" && a.exterior) lloverMundo(ctx);
     // viñeta: se cierra con la carga
     var vg = 0.16 + 0.035 * a.carga, g = ctx.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, H * 0.95);
     g.addColorStop(0, "rgba(11,15,26,0)"); g.addColorStop(1, "rgba(11,15,26," + Math.min(0.7, vg).toFixed(2) + ")");

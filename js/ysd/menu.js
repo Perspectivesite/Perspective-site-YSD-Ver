@@ -97,7 +97,7 @@
 
   /* ---------- Controles táctiles ---------- */
   tactil.innerHTML = '<div class="ysd-joy" id="ysd-joy" aria-label="Joystick: arrastra para caminar" role="group"><div class="ysd-knob" id="ysd-knob"></div></div>' +
-    '<div class="ysd-acc"><button data-k="z" aria-label="Acción">Acción</button><button data-k="menu" aria-label="Menú">Menú</button><button data-k="full" class="ysd-fullbtn" aria-label="Pantalla completa">⛶</button></div>';
+    '<div class="ysd-acc"><button data-k="z" aria-label="Acción">Acción</button><button data-k="correr" class="ysd-correr" aria-pressed="false" aria-label="Correr (toca para activar o desactivar)">Correr</button><button data-k="menu" aria-label="Menú">Menú</button><button data-k="full" class="ysd-fullbtn" aria-label="Pantalla completa">⛶</button></div>';
   var joy = document.getElementById("ysd-joy"), knob = document.getElementById("ysd-knob"), joyId = null, joyK = { i: 0, d: 0, u: 0, b: 0 };
   function joyDir(dx, dy, R) {              // dx, dy relativos al centro; zona muerta del 30%; las diagonales salen solas
     var m = Math.sqrt(dx * dx + dy * dy), n = { i: 0, d: 0, u: 0, b: 0 };
@@ -123,6 +123,11 @@
       ev.preventDefault(); S.iniciar();
       if (k === "full") return;                 // se maneja en «click» (el navegador exige un gesto completo)
       if (k === "menu") { if (on && !Mu.bloq && !Mu.modo) Y.abrirMenu(); return; }
+      if (k === "correr") {                      // en el celular correr es un interruptor: tocas una vez y corres hasta que lo vuelves a tocar
+        if (!on || ev.type !== "pointerdown") return;
+        var act = b.getAttribute("aria-pressed") !== "true";
+        b.setAttribute("aria-pressed", act ? "true" : "false"); Mu.pulsar("s", act); return;
+      }
       Mu.pulsar(k, on);
     });
   });
@@ -143,29 +148,37 @@
 
   /* ---------- Aviso de contenido ---------- */
   function avisoTexto() { return (D.nodos.aviso || []).map(function (o) { return "<p>" + esc(o.x) + "</p>"; }).join(""); }
+  // Lo primero que se ve al entrar (como en Doki Doki): pantalla negra, el aviso aparece línea por línea y luego el menú.
   UI.aviso = function (alSeguir) {
-    mostrarPantalla('<div class="ysd-pantalla"><h2 data-foco>Antes de empezar</h2>' + avisoTexto() +
-      '<div class="g-callout">' + UI.recursosHTML(false) + "</div>" +
-      '<label class="g-check"><input type="checkbox" id="ysd-omitir"' + (Est.cfg.omitir ? " checked" : "") + "><span>Omitir las escenas sensibles (se pueden cambiar después en Opciones)</span></label>" +
-      '<button class="g-btn" data-a="ok">Entiendo, continuar</button></div>');
-    pantalla.onclick = function (ev) {
-      if (!ev.target.closest('[data-a="ok"]')) return;
+    var lineas = (D.nodos.aviso || []).map(function (o, i) { return '<p style="animation-delay:' + (0.3 + i * 0.55).toFixed(2) + 's">' + esc(o.x) + "</p>"; }).join("");
+    var tarde = (0.3 + (D.nodos.aviso || []).length * 0.55).toFixed(2);
+    mostrarPantalla('<div class="ysd-aviso"><p class="ysd-aviso-eti" style="animation-delay:0s">Aviso de contenido</p>' + lineas +
+      '<div class="ysd-aviso-pie" style="animation-delay:' + tarde + 's"><div class="ysd-aviso-ayuda">' + UI.recursosHTML(false) + "</div>" +
+      '<label class="g-check"><input type="checkbox" id="ysd-omitir"' + (Est.cfg.omitir ? " checked" : "") + "><span>Omitir las escenas sensibles (se puede cambiar en Opciones)</span></label>" +
+      '<button class="g-btn" data-a="ok" data-foco>Entiendo, continuar</button></div></div>');
+    function seguir() {
       Est.cfg.omitir = document.getElementById("ysd-omitir").checked; Est.cfg.aviso = true; Est.guardarCfg();
-      S.iniciar(); alSeguir();
-    };
+      pantalla.onkeydown = null;
+      var av = pantalla.querySelector(".ysd-aviso"); if (av) av.classList.add("sale");
+      S.iniciar(); setTimeout(alSeguir, Motor.reducirMovimiento ? 0 : 450);
+    }
+    pantalla.onclick = function (ev) { if (ev.target.closest('[data-a="ok"]')) seguir(); };
+    pantalla.onkeydown = function (ev) { if ((ev.key === "z" || ev.key === "Z") && !ev.target.closest("input")) { ev.preventDefault(); seguir(); } };
   };
 
   /* ---------- Título ---------- */
+  // Título: la ventana del cuarto al atardecer (los árboles se mecen) y el menú a la izquierda, como lista.
   UI.titulo = function () {
-    Au.parar(); Au.musica("titulo");
-    var hay = !!Est.ultimaRanura();
-    mostrarPantalla('<div class="ysd-titulo"><h2 data-foco>¿Y si se descubre todo?</h2><p class="g-sub">Un juego de exploración sobre vivir la depresión desde adentro.</p></div>' +
-      '<div class="ysd-menu"><button class="g-btn" data-a="nueva">Nueva partida</button>' +
-      (hay ? '<button class="g-btn" data-a="cont">Continuar</button>' : "") +
-      '<button class="g-btn ghost" data-a="logros">Logros</button><button class="g-btn ghost" data-a="tarjetas">Archivo de tarjetas</button>' +
-      '<button class="g-btn ghost" data-a="opciones">Opciones</button><button class="g-btn ghost" data-a="aviso">Aviso de contenido</button>' +
-      '<button class="g-btn ghost" data-a="recursos">Ayuda real</button></div>' +
-      '<p class="g-sub" style="text-align:center">Se juega con teclado o con los controles táctiles. Puedes pausar o salir en cualquier momento.</p>');
+    Au.parar(); Au.musica("antes");
+    var hay = !!Est.ultimaRanura(), R = "../assets/ysd/ysd_portada_";
+    var op = function (a, t, prim) { return '<li><button class="ysd-op' + (prim ? " prim" : "") + '" data-a="' + a + '"' + (prim ? " data-foco" : "") + ">" + t + "</button></li>"; };
+    mostrarPantalla('<div class="ysd-portada">' +
+      '<div class="ysd-escena" aria-hidden="true"><img src="' + R + 'base.png" alt=""><img class="arb a" src="' + R + 'arboles.png" alt=""><img class="arb b" src="' + R + 'arboles2.png" alt=""><img src="' + R + 'marco.png" alt=""></div>' +
+      '<div class="ysd-portada-menu"><h2 class="ysd-logo">¿Y si se descubre <br>todo?</h2>' +
+      '<p class="ysd-lema">Vivir la depresión desde adentro.</p><ul>' +
+      (hay ? op("cont", "Continuar", true) : "") + op("nueva", "Nueva partida", !hay) + op("logros", "Logros") + op("tarjetas", "Archivo de tarjetas") +
+      op("opciones", "Opciones") + op("aviso", "Aviso de contenido") + op("recursos", "Ayuda real") + "</ul></div></div>" +
+      '<p class="g-sub ysd-portada-pie">Teclado: flechas, Z, X para correr, C celular, M menú · En celular: controles en pantalla.</p>');
     pantalla.onclick = function (ev) {
       var b = ev.target.closest("[data-a]"); if (!b) return;
       S.iniciar();
@@ -360,7 +373,7 @@
     Mu.cargarMapa("casa_cuarto", ini.x, ini.y, ini.dir);
     Mu.iniciarBucle();
     Est.ultimaRanura(); 
-    if (Est.cfg.aviso) UI.titulo(); else UI.aviso(UI.titulo);
+    UI.aviso(UI.titulo);                   // siempre se entra por el aviso, y de ahí al título
     if (window.__ysdListo) window.__ysdListo();
   });
 

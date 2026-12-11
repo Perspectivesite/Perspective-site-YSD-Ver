@@ -638,6 +638,7 @@
       ]);
     }
     if (ev.tipo === "contemplar" && Y.Cont) {
+      if (!F.contDisponible(ev)) return F.decirBreve(ev.quien || "Narración", ev.texto || ["..."]);   // fuera de su momento es un lugar normal
       return D.menu({ titulo: "Quedarte mirando", cancelar: vol, html: '<p class="g-sub">' + D.esc(ev.texto[0]) + "</p>" }, [
         { t: "Quedarte mirando un rato", f: function () { F.contemplar(ev, clave); } },
         { t: "Seguir", f: vol }
@@ -678,7 +679,7 @@
   // seguir = true al terminar una escena contemplativa: la canción sigue sonando hasta que cambies de sala.
   F.musicaMundo = function (seguir) {
     var q = s();
-    if (seguir && F.contPista && Au.actual() === F.contPista) { Au.musica(F.contPista); F.sigue = { pista: F.contPista, mapa: Mu.E.mapa }; F.enCont = false; return; }
+    if (seguir && F.contPista && Au.actual() === F.contPista) { Au.musica(F.contPista); F.sigue = { pista: F.contPista, dia: s().dia }; F.enCont = false; return; }
     F.enCont = false; F.sigue = null;
     var n = F.elegirMusica("mundo") || (q.ruta ? "ruta" + q.ruta : "calibracion");
     Au.musica(n); Au.desentonada(q.ruta === 3 && !ESPECIALES[n]);
@@ -692,6 +693,7 @@
   // Al acabar una canción (no en escenas contemplativas): se veta y toca la siguiente que cumpla las reglas. true = ya cambió.
   Au.alTerminar = function (nombre) {
     var q = s(); if (!q || F.enCont || q.fase === "fin" || F.cerrando || nombre === "neverending") return false;
+    if (F.sigue && F.sigue.pista === nombre) return false;     // la canción de la escena contemplativa se repite hasta dormir
     F.veto[nombre] = 1; F.sigue = null;
     var n = F.elegirMusica("mundo");
     if (!n) { F.veto = {}; return false; }                    // no hay otra: se repite esta
@@ -705,7 +707,7 @@
       if (F.ultDia != null) { var act = Au.actual(); F.veto = {}; if (act) F.veto[act] = 1; F.sigue = null; }
       F.ultDia = q.dia;
     }
-    if (F.sigue) { if (F.sigue.mapa === Mu.E.mapa) return; F.sigue = null; }
+    if (F.sigue) { if (F.sigue.dia === q.dia && Au.actual() === F.sigue.pista) return; F.sigue = null; }   // la de la escena sigue hasta dormir
     var n = F.elegirMusica("mundo") || (q.ruta ? "ruta" + q.ruta : "calibracion");
     if (n !== Au.actual()) { Au.musica(n); Au.desentonada(q.ruta === 3 && !ESPECIALES[n]); }
   }, 1000);
@@ -763,8 +765,16 @@
     D.alCerrar = function () { D.alCerrar = prev; if (prev) prev(); F.tick(1); };
   };
 
+  // Una escena contemplativa solo se abre en su momento: cuando para ese lugar toca una de las canciones especiales
+  // (Duet, Sunset of Seven Suns, It's Raining Somewhere Else, según musica_config.js) y solo una vez al día. Así no se «farmea» energía.
+  F.contDisponible = function (ev) {
+    var q = s(); if (!q || q.fase !== "acto2" || !q.hoy || q.hoy.contVisto) return false;
+    return !!ESPECIALES[F.elegirMusica("contemplativa", ev.escena)];
+  };
+  Mu.contDisponible = F.contDisponible;
   F.contemplar = function (ev, clave) {
     var q = s();
+    if (q.hoy) q.hoy.contVisto = 1;
     Est.logro("pausa");
     var rec = q.fase === "acto2" && !q.hoy.desc[clave] ? RECOMPENSA_CONT[Y.clima()] : null;
     Mu.bloq++;

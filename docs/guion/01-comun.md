@@ -64,8 +64,9 @@ Iker: …¿MC?
 @ir cal3
 
 ## cal2_b
-Iker(sonrie): ¡Ese! Qué energía, y ni son las ocho.
-> Caminan juntos una cuadra. Hablas de cualquier cosa.
+Iker(sonrie): Uy, ¿y esa buena vibra? ¿Qué desayunaste?
+MC: Nada, cereal. Oye, ¿viste lo del partido?
+> Caminan juntos hacia la escuela. Hablas de cualquier cosa, para que no se note nada.
 @ir cal3
 
 ## cal2_c
