@@ -66,9 +66,21 @@
   function s() { return Y.s; }
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
   Y.clima = function () { var q = Y.s; if (!q || !q.dia) return "soleado"; return q.clima[q.dia - 1] || "soleado"; };
+  // Turno matutino: de 7:30 a 13:00 en la escuela (dos clases con recreo en medio); la tarde es libre y la noche, en casa.
+  // Cada bloque del día es un momento con su hora en el reloj. Lo que haces (platicar, descansar, cumplir un pendiente) mueve el reloj.
+  var HORARIO = [["6:30", "Mañana"], ["7:00", "Mañana"], ["7:30", "Entrada"], ["8:00", "Primera clase"], ["10:00", "Recreo"], ["10:30", "Segunda clase"],
+    ["13:00", "Salida"], ["15:00", "Tarde"], ["17:00", "Tarde"], ["19:00", "Noche"], ["21:00", "Noche"], ["22:30", "Noche"]];
+  var B = { entrada: 2, clase1: 3, recreo: 4, clase2: 5, salida: 6, tarde: 7, cierra: 8, noche: 9 };
+  F.HORARIO = HORARIO; F.B = B; Mu.reloj = function () { return F.reloj(); };
+  // al entrar a estos momentos el reloj hace una pausa (negro + hora) para que se note que pasó el tiempo y la gente se movió
+  var PAUSA_EN = { "Primera clase": 1, "Recreo": 1, "Segunda clase": 1, "Salida": 1, "Noche": 1 };
+  F.reloj = function () {
+    var q = Y.s; if (!q || q.fase !== "acto2" || !q.hoy) return null;
+    return HORARIO[Math.min(q.bloque, HORARIO.length - 1)];
+  };
   F.hora = function () {
     var q = Y.s; if (!q) return "manana";
-    if (q.fase === "acto2") return q.bloque < 4 ? "manana" : q.bloque < 7 ? "tarde" : "noche";
+    if (q.fase === "acto2") return q.bloque < B.salida ? "manana" : q.bloque < B.noche ? "tarde" : "noche";
     return q.horaForzada || "manana";
   };
   function rnd(sem) { var x = Math.sin(sem * 9301 + 49297) * 233280; return x - Math.floor(x); }
@@ -163,6 +175,7 @@
   F.lista = lista;
 
   function figurantes() {
+    var q = s(); if (q && q.fase === "acto2" && (q.bloque < B.entrada || q.bloque >= B.cierra)) return;   // escuela vacía antes de entrar y ya cerrada
     Mu.ponerNpc({ id: "fig1", mapa: "escuela_pasillo", x: 3, y: 2, sprite: "comp_a", tipo: "2f", quien: "Compañero", texto: ["Pasa de largo, con prisa."], col: false, patrulla: { a: [3, 2], b: [24, 2], vel: 1.0, hacia: true } });
     Mu.ponerNpc({ id: "fig2", mapa: "escuela_pasillo", x: 24, y: 3, sprite: "comp_b", tipo: "2f", quien: "Compañera", texto: ["Va hablando con alguien más."], col: false, patrulla: { a: [24, 3], b: [7, 3], vel: 0.8, hacia: true } });
     Mu.ponerNpc({ id: "fig3", mapa: "patio", x: 5, y: 9, sprite: "comp_c", tipo: "2f", quien: "Compañero", texto: ["Está jugando con una pelota."], col: false, patrulla: { a: [5, 9], b: [15, 9], vel: 0.7, hacia: true } });
@@ -190,6 +203,23 @@
     if (!sinMaestra && !Mu.npc("maestra")) extra("x_maestra", "escuela", "maestra", GENTE.maestra);
     if (!Mu.npc("grupo")) extra("x_grupo", "escuela", "salon_fondo", GENTE.grupo);
     extra("x_comp", "escuela", "comedor", GENTE.comp, 1);
+  }
+  // Recreo: todos en el patio. Salida: gente afuera de la escuela, en la calle y tus amigos en la parada (si hay salida hoy).
+  function recreo() {
+    if (!Mu.npc("grupo")) extra("x_grupo", "patio", "grupo", GENTE.grupo);
+    extra("x_comp", "patio", "cumple", { sprite: "comp_c", quien: "Compañero", texto: ["Se come unas papas con limón. No te ofrece, pero tampoco te corre."] }, 1);
+    extra("x_maestra", "escuela", "maestra", { sprite: "maestra", quien: "Maestra", texto: ["La maestra califica exámenes mientras los demás salen al recreo."] });
+  }
+  function salida(q) {
+    Mu.ponerNpc({ id: "x_sal1", mapa: "escuela_afuera", x: 9, y: 7, sprite: "comp_a", tipo: "grupo", quien: "Compañeros", texto: ["Se van en bola. Alguien grita que mañana hay examen."], col: false });
+    Mu.ponerNpc({ id: "x_sal2", mapa: "escuela_afuera", x: 1.5, y: 6, sprite: "comp_b", tipo: "2f", quien: "Compañera", texto: ["Espera a que pasen por ella. Ve el celular cada diez segundos."], col: false });
+    Mu.ponerNpc({ id: "x_sal3", mapa: "escuela_afuera", x: 2, y: 6.6, sprite: "comp_c", tipo: "2f", quien: "Compañero", texto: ["Ya va tarde para algo. Pasa corriendo."], col: false, patrulla: { a: [2, 6.6], b: [10, 6.6], vel: 1.1, hacia: true } });
+    Mu.ponerNpc({ id: "x_sal4", mapa: "camino", x: 42, y: 6, sprite: "comp_a", tipo: "2f", quien: "Compañero", texto: ["Camina con los audífonos puestos."], col: false, patrulla: { a: [42, 6], b: [24, 6], vel: 0.9, hacia: true } });
+    if (F.haySalida()) {
+      var P = PARADA[q.ruta];
+      Mu.ponerNpc({ id: "x_parada", mapa: "camino", x: 32.5, y: 5, sprite: "comp_a", tipo: "grupo", quien: "Tus amigos", col: false,
+        texto: [P && P.e != null ? "Tus amigos esperan el camión. Te hacen una seña." : "Tus amigos esperan el camión."], al: function () { F.parada(); } });
+    }
   }
   // por escena del acto 1 (beat o momento de la ruta)
   var POBLAR = {
@@ -234,7 +264,10 @@
       acompanante(q);
     } else if (q.fase === "acto2") {
       (PUESTOS[q.ruta] || []).forEach(function (pu) { poner(pu[0], pu[1], pu[2]); });
-      if (F.hora() !== "noche") salon();                 // de día el salón tiene gente
+      var b = q.bloque;
+      if (b === B.recreo) recreo();
+      else if (b >= B.entrada && b <= B.clase2) salon();   // en clases el salón tiene gente
+      if (b >= B.salida && b < B.cierra) salida(q);
       var ev = q.hoy && q.hoy.evento, t = q.hoy ? F.tareaActual() : null;
       if (t) {
         Mu.objetivo = t.objetivo;
@@ -243,52 +276,121 @@
       else Mu.objetivo = null;
       if (ev && !ev.hecho) {
         var lug = EVENTOS[q.ruta][ev.id === "recaida_d3" ? "d3" : "a"];
-        if (!t || q.bloque >= 4) Mu.objetivo = { mapa: lug[0], anc: lug[1], texto: "Algo está pasando" };
+        if (!t || q.bloque >= ventanaEvento(lug).obj) Mu.objetivo = { mapa: lug[0], anc: lug[1], texto: "Algo está pasando" };
         Mu.zona("evento", lug[0], lug[1], 1, function () { F.eventoRecaida(false); });
       }
     }
+    if (q.fase === "acto2" && q.hoy && q.hoy.forzar && !q.hoy.contVisto && LUGAR_MOMENTO[q.hoy.forzar]) Mu.objetivo = LUGAR_MOMENTO[q.hoy.forzar];   // truco
+    F.avisarObjetivo();
     F.refrescar();
   };
+  // Cada vez que cambia el objetivo suena un aviso y sale «Nuevo objetivo: …» (al cargar una partida no).
+  F.avisarObjetivo = function () {
+    var txt = Mu.objetivo ? Mu.objetivo.texto : null;
+    if (txt && F.ultObjetivo !== undefined && txt !== F.ultObjetivo && Mu.aviso) Mu.aviso("Nuevo objetivo: " + txt, 3800, "objetivo", "objetivo");
+    F.ultObjetivo = txt;
+  };
+  // El evento de la ruta: si es en la escuela, se marca desde el recreo y llega solo en la segunda clase; si es en casa, desde la tarde y llega en la noche.
+  function ventanaEvento(lug) { return lug[0] === "casa" ? { obj: B.tarde, forzar: B.noche } : { obj: B.recreo, forzar: B.clase2 }; }
 
   /* ====================== Pendientes del día ====================== */
   // Cada día tiene una rutina que hay que cumplir en orden (solo la actual está activa y marcada). Pasar el tiempo es cumplirla;
   // la cama no deja terminar el día hasta que termines los pendientes. «hablar» se cumple con cualquier conversación de hoy.
   var TAREAS = [
-    { id: "desayuno", mapa: "casa", anc: "mesa", txt: "Desayunar en la mesa" },
-    { id: "mochila", mapa: "casa", anc: "escritorio", txt: "Alistar tu mochila" },
-    { id: "entrada", mapa: "escuela", anc: "entrada", txt: "Llegar a la escuela" },
-    { id: "clase", mapa: "escuela", anc: "salon_centro", txt: "Entrar a tu salón" },
-    { id: "hablar", txt: "Hablar con alguien" },
-    { id: "volver", mapa: "casa", anc: "sala", txt: "Volver a casa" }
+    // desde = la hora (bloque) en que empieza: si llegas antes, el reloj salta a esa hora. hasta = último bloque en que todavía
+    // se puede cumplir; si el tiempo pasa de ahí (descansar, platicar, salir…), se pierde solo y pasa al siguiente.
+    // pasa = cuántos bloques corre el reloj al cumplirla (1 si no se dice). orden = en qué lugar del día va (las invitaciones se meten entre estas).
+    { id: "desayuno", orden: 0, mapa: "casa", anc: "mesa", txt: "Desayunar en la mesa", hasta: 1 },
+    { id: "mochila", orden: 10, mapa: "casa", anc: "escritorio", txt: "Alistar tu mochila", hasta: 2 },
+    { id: "entrada", orden: 20, mapa: "escuela", anc: "entrada", txt: "Llegar a la escuela (entran 7:30)", desde: B.entrada, hasta: B.clase1, pasa: 0 },
+    { id: "clase", orden: 30, mapa: "escuela", anc: "salon_centro", txt: "Entrar a la primera clase (8:00)", desde: B.clase1, hasta: B.clase1 },
+    { id: "hablar", orden: 40, txt: "Hablar con alguien", hasta: B.clase2 },
+    { id: "clase2", orden: 50, mapa: "escuela", anc: "salon_centro", txt: "Volver al salón: segunda clase (10:30)", desde: B.clase2, hasta: B.clase2 },
+    { id: "volver", orden: 60, mapa: "casa", anc: "sala", txt: "Volver a casa", desde: B.salida, hasta: 99 },
+    { id: "tarea", orden: 70, mapa: "casa", anc: "escritorio", txt: "Hacer la tarea (tu escritorio)", desde: B.tarde, hasta: B.noche },
+    { id: "cena", orden: 80, mapa: "casa", anc: "mesa", txt: "Cenar (la mesa, 19:00)", desde: B.noche, hasta: 10 }
   ];
+  // Invitaciones del celular: si contestas que sí (op), se vuelven un pendiente del día. salida = ir con ellos (e = energía que suma o cuesta);
+  // persona = se cumple al platicar con esa persona. hace = pendientes que también quedan hechos (la tarea en casa de Iker).
+  var INVITA = {
+    msg_1_d1_b: { op: 0, orden: 55, txt: "Ir con Iker a hacer la tarea (la parada, a la salida)", mapa: "camino", anc: "parada", desde: B.salida, hasta: B.cierra, salida: true, e: 1, hace: ["tarea"],
+      quien: "Iker te espera en la parada.", rot: "En casa de Iker…", lineas: ["Hacen la tarea en la mesa de su cocina, con la tele prendida.", "Iker no pregunta nada difícil. Por un rato, eso basta."] },
+    msg_1_d2_b: { op: 0, orden: 55, txt: "Ir a estudiar con Iker: hay pizza (la parada, a la salida)", mapa: "camino", anc: "parada", desde: B.salida, hasta: B.cierra, salida: true, e: 1, hace: ["tarea"],
+      quien: "Iker te espera en la parada.", rot: "En casa de Iker…", lineas: ["La mamá de Iker sirve pizza y te pregunta por tu familia.", "Contestas «bien». Por un rato casi es cierto."] },
+    msg_3_d2_b: { op: 0, orden: 55, txt: "Ir por un café con Iker (afuera de la escuela, a la salida)", mapa: "escuela_afuera", anc: "afuera", desde: B.salida, hasta: B.tarde, salida: true, e: -1,
+      quien: "Iker te espera afuera de la escuela.", rot: "En el café…", lineas: ["Iker paga los dos cafés. Tú pones los chistes.", "Se ríe tanto que no nota que el tuyo se enfrió sin tocarlo."] },
+    msg_4_d1_a: { op: 0, orden: 55, txt: "Ir con tus compañeros (la parada, a la salida)", mapa: "camino", anc: "parada", desde: B.salida, hasta: B.cierra, salida: true, e: -1,
+      quien: "Tus compañeros esperan en la parada.", rot: "Con tus compañeros…", lineas: ["Dan vueltas por la plaza sin ningún plan.", "Te ríes cuando todos se ríen. De regreso ya no recuerdas de qué."] },
+    msg_4_d2_b: { op: 0, orden: 55, txt: "Ir a comer con tus compañeros (afuera de la escuela, a la salida)", mapa: "escuela_afuera", anc: "afuera", desde: B.salida, hasta: B.tarde, salida: true, e: -1,
+      quien: "Tus compañeros esperan afuera de la escuela.", rot: "En la fonda…", lineas: ["Pides lo mismo que el de al lado para no tener que pensar.", "Comes la mitad. Nadie lo nota."] },
+    msg_4_d2_a: { op: 0, orden: 45, txt: "Pasar con la maestra (en el recreo)", persona: "maestra", mapa: "escuela", anc: "maestra", hasta: B.salida },
+    msg_2_d2_c: { op: 0, orden: 65, txt: "Platicar con tu tía (en casa, en la tarde)", persona: "tia", mapa: "casa", anc: "tia", hasta: 10 }
+  };
+  F.INVITA = INVITA;
   var TXT_TAREA = {
     desayuno: ["Te sientas a la mesa.", { 1: "Revisas la hora tres veces. Si sales ya, te ahorras la conversación.", 2: "Apuntas en la libreta lo que tienes que hacer hoy. Que no se te olvide nada.", 3: "Mamá dice algo y contestas con un chiste. Se ríe. Tú no tanto.", 4: "Masticas sin ganas. Terminas solo por terminar." }],
     mochila: ["Revisas lo que cabe en la mochila.", { 1: "Metes los cuadernos sin abrirlos. Mejor no ver lo que debes.", 2: "La revisas dos veces. Todo en su lugar.", 3: "Te guardas una broma para el camino, por si hace falta.", 4: "Pesa más de lo que debería." }],
     entrada: ["Llegas a la escuela.", { 1: "Entras por el lado donde hay menos gente.", 2: "Ya sabes cuántos pasos hay hasta el salón. Los cuentas.", 3: "Saludas a todos, a todos. Sonríes.", 4: "Todo suena igual que ayer." }],
     clase: ["Te sientas en tu lugar. Empieza la clase.", { 1: "Te sientas cerca de la puerta. Por si acaso.", 2: "Anotas todo, incluso lo que no hace falta.", 3: "Alguien comenta algo y lo remataste con un chiste. Risas. Eso sí sale fácil.", 4: "La clase pasa. Escuchas la mitad." }],
-    volver: ["Llegas a casa.", { 1: "Cierras la puerta y por fin no hay que explicar nada.", 2: "Dejas la mochila. Mañana, otra lista.", 3: "Ya nadie te mira. La sonrisa se afloja.", 4: "El día se sintió más largo de lo que fue." }]
+    clase2: ["Suena el timbre. Otra vez a tu lugar.", { 1: "La maestra pregunta algo al salón. Bajas la mirada hasta que contesta otro.", 2: "Copias el pizarrón con letra perfecta. Si la letra está bien, todo está bien.", 3: "Haces una cara cuando la maestra se voltea. Medio salón se ríe.", 4: "Ves el reloj del salón. Las manecillas casi no se mueven." }],
+    volver: ["Llegas a casa.", { 1: "Cierras la puerta y por fin no hay que explicar nada.", 2: "Dejas la mochila. Mañana, otra lista.", 3: "Ya nadie te mira. La sonrisa se afloja.", 4: "El día se sintió más largo de lo que fue." }],
+    tarea: ["Abres el cuaderno en tu escritorio.", { 1: "Haces lo que puedes. Lo que no entiendes, lo dejas en blanco.", 2: "Revisas cada ejercicio dos veces. Luego una tercera.", 3: "Le mandas al grupo un meme de la tarea. Contestas tus chistes; la tarea, a medias.", 4: "Copias el enunciado. Te quedas viendo la hoja un buen rato." }],
+    cena: ["Se sientan a cenar.", { 1: "Te sirven y comes rápido. «¿Y la escuela?» «Bien.»", 2: "Papá pregunta por las calificaciones. Contestas antes de que termine la pregunta.", 3: "Cuentas lo más chistoso del día. En casa también hay público.", 4: "Mueves la comida en el plato. Nadie insiste." }]
   };
   // Pendientes que te devuelven una barrita: comer siempre, y el que «sale bien» en cada ruta (en la de chistes, la clase donde todos se ríen).
-  var RECARGA = { desayuno: { 1: 1, 2: 1, 3: 1, 4: 1 }, volver: { 1: 1 }, mochila: { 2: 1 }, clase: { 3: 1 }, entrada: { 4: 1 } };
-  function tareaHecha(q, id) {
-    var h = q.hoy; h.tareas = h.tareas || {};
-    if (id === "hablar") return Object.keys(h.hablado).length + Object.keys(h.ayudado).length > 0;
-    return !!h.tareas[id];
+  var RECARGA = { desayuno: { 1: 1, 2: 1, 3: 1, 4: 1 }, cena: { 1: 1, 2: 1, 3: 1, 4: 1 }, volver: { 1: 1 }, mochila: { 2: 1 }, clase: { 3: 1 }, entrada: { 4: 1 } };
+  // Los pendientes de hoy: la rutina más las invitaciones que aceptaste, en el orden del día.
+  function tareasHoy(q) {
+    var l = TAREAS.slice();
+    Object.keys((q.hoy && q.hoy.inv) || {}).forEach(function (id) { if (INVITA[id]) l.push(Object.assign({ id: "inv_" + id }, INVITA[id])); });
+    return l.sort(function (a, b) { return a.orden - b.orden; });
   }
+  function tareaHecha(q, t) {
+    var h = q.hoy; h.tareas = h.tareas || {};
+    if (h.tareas[t.id]) return true;                    // 1 = hecha, "perdida" = se pasó la hora
+    if (t.id === "hablar") return Object.keys(h.hablado).length + Object.keys(h.ayudado).length > 0;
+    if (t.persona) return !!(h.hablado[t.persona] || h.ayudado[t.persona]);
+    return false;
+  }
+  // Marca como perdidos los pendientes cuya hora ya pasó (o todos, al dormir) y avisa. Lo perdido no da su barrita de energía
+  // (sin castigo de carga: con él, la ruta más dura terminaba el primer día).
+  F.revisarPendientes = function (todos) {
+    var q = s(); if (!q || q.fase !== "acto2" || !q.hoy) return [];
+    q.hoy.tareas = q.hoy.tareas || {};
+    if (todos && Mu.lugar() === "casa" && !q.hoy.tareas.volver) q.hoy.tareas.volver = 1;   // dormir en casa cuenta como haber vuelto
+    var perdidos = tareasHoy(q).filter(function (t) { return !tareaHecha(q, t) && (todos || q.bloque > t.hasta); });
+    perdidos.forEach(function (t) { q.hoy.tareas[t.id] = "perdida"; });
+    if (perdidos.length) {
+      if (!todos && Mu.aviso) Mu.aviso("Se te pasó: " + perdidos.map(function (t) { return t.txt.replace(/ \(.*\)$/, "").toLowerCase(); }).join(", "), 4000);
+      if (!F.enEvento && !Mu.bloq) { F.montar(); if (!D.activo()) F.recordar(); }
+    }
+    return perdidos;
+  };
   F.tareaActual = function () {
-    var q = s(), t;
-    for (var i = 0; i < TAREAS.length; i++) if (!tareaHecha(q, TAREAS[i].id)) { t = TAREAS[i]; break; }
+    var q = s(), l = tareasHoy(q), t = null;
+    for (var i = 0; i < l.length; i++) if (!tareaHecha(q, l[i])) { t = l[i]; break; }
     if (!t) return null;
-    if (t.id !== "hablar") return { id: t.id, mapa: t.mapa, anc: t.anc, txt: t.txt, objetivo: { mapa: t.mapa, anc: t.anc, texto: t.txt } };
-    var p = (PUESTOS[q.ruta] || []).filter(function (pu) { return pu[1] !== "casa" && AYUDA[q.ruta][pu[0]]; })[0] || (PUESTOS[q.ruta] || [])[0];
-    return { id: "hablar", txt: t.txt, objetivo: p ? { mapa: p[1], anc: p[2], texto: "Hablar con " + PERS[p[0]].n } : { mapa: "escuela", anc: "maestra", texto: t.txt } };
+    var r = Object.assign({}, t);
+    if (t.id === "hablar") {
+      var p = (PUESTOS[q.ruta] || []).filter(function (pu) { return pu[1] !== "casa" && AYUDA[q.ruta][pu[0]]; })[0] || (PUESTOS[q.ruta] || [])[0];
+      r.mapa = null;
+      r.objetivo = p ? { mapa: p[1], anc: p[2], texto: (q.bloque === B.recreo ? "Recreo: habla" : "Hablar") + " con " + PERS[p[0]].n } : { mapa: "escuela", anc: "maestra", texto: t.txt };
+    } else {
+      r.objetivo = { mapa: t.mapa, anc: t.anc, texto: t.txt };
+      if (t.persona) r.mapa = null;                    // se cumple platicando, no al llegar
+    }
+    return r;
   };
   F.pendientes = function () {
-    var q = s(); return TAREAS.filter(function (t) { return !tareaHecha(q, t.id); }).map(function (t) { return t.txt; });
+    var q = s(); return tareasHoy(q).filter(function (t) { return !tareaHecha(q, t); }).map(function (t) { return t.txt.replace(/ \(.*\)$/, ""); });
   };
+  // El reloj salta hacia adelante (llegar antes de tiempo no te adelanta nada).
+  F.adelantar = function (b) { var q = s(); if (b != null && q.bloque < b) { q.bloque = b; F.refrescar(); } };
   F.hacerTarea = function (t) {
     var q = s(); if (!q.hoy || q.hoy.tareas[t.id]) return;
+    if (t.salida) return F.irInvitacion(t);
     q.hoy.tareas[t.id] = 1; Mu.quitarZona("tarea");
+    F.adelantar(t.desde);
     var tx = TXT_TAREA[t.id], lineas = [tx[0], tx[1][q.ruta]].filter(Boolean), tmp = "_t" + Date.now();
     var gana = RECARGA[t.id] && RECARGA[t.id][q.ruta] && q.estamina < NUM.estMax ? RECARGA[t.id][q.ruta] : 0;
     if (gana) lineas.push("(+" + gana + " de energía)");
@@ -297,10 +399,33 @@
     D.correr(tmp, function () {
       delete D.nodos[tmp];
       if (gana) { q.estamina = clamp(q.estamina + gana, 0, NUM.estMax); Au.sfx("bateria_sube"); F.refrescar(); }
-      if (t.id === "volver") q.bloque = Math.max(q.bloque, 6);       // al llegar a casa ya es de noche (el tick de abajo la deja en 7)
-      F.tick(1);
+      if (t.pasa !== 0) F.tick(t.pasa || 1);
       if (q.fase === "acto2" && !F.terminando) { F.montar(); F.guardarAuto(); F.recordar(); }
     });
+  };
+  // Contestaste el celular: si era una invitación y dijiste que sí, se anota como pendiente.
+  F.alResponder = function (m, i) {
+    var q = s(), v = INVITA[m.id]; if (!v || v.op !== i || !q.hoy) return;
+    if (q.bloque > v.hasta) { if (Mu.aviso) Mu.aviso("Ya es tarde para eso. Contestaste cuando ya se habían ido.", 3800); return; }
+    q.hoy.inv = q.hoy.inv || {}; q.hoy.inv[m.id] = 1;
+    if (Mu.aviso) Mu.aviso("Anotado: " + v.txt.replace(/ \(.*\)$/, ""), 3800, "objetivo");
+    F.montar();
+  };
+  // Llegaste a donde te esperan: vas con ellos (como la parada de camión, pero con su propia escena) y se pasa la tarde.
+  F.irInvitacion = function (t) {
+    var q = s(), vol = function () { F.recordar(); };
+    var costo = t.e < 0 ? " (−1 energía)" : t.e > 0 ? " (+1 energía)" : "";
+    D.menu({ titulo: t.txt.replace(/ \(.*\)$/, ""), cancelar: vol, html: '<p class="g-sub">' + D.esc(t.quien) + "</p>" }, [
+      { t: "Ir" + costo, f: function () {
+        function ir() {
+          q.hoy.tareas[t.id] = 1; (t.hace || []).forEach(function (id) { q.hoy.tareas[id] = 1; });
+          Mu.quitarZona("tarea"); F.adelantar(t.desde);
+          F.subirAlCamion({ e: Math.max(0, t.e || 0), txt: t.lineas, rot: t.rot, bloques: 2 });
+        }
+        if (t.e < 0) F.gastar(1, ir, vol); else ir();
+      } },
+      { t: "Ahorita no", f: vol }
+    ]);
   };
 
   /* ====================== Acto 1 ====================== */
@@ -337,7 +462,16 @@
     if (res && res.indexOf("final:") === 0) return F.finalizar(res.slice(6));
     q.paso++;
     if (q.paso >= lista().length) return F.empezarActo2();
-    if (q.paso === 7 && q.ruta) { /* tras la intro de ruta */ }
+    var sig = lista()[q.paso], hAntes = q.horaForzada || "manana", hSig = sig.hora || hAntes;
+    if (hSig !== hAntes) {          // cambió la hora (p. ej. del salón en clase al pasillo en la tarde): pausa para que se note
+      Mu.bloq++;
+      return Mu.fundido(true, 450, function () {
+        F.montar();
+        Mu.rotulo(hSig === "noche" ? "En la noche…" : "Más tarde…", 1300, true, function () {
+          Mu.fundido(false, 500, function () { Mu.bloq = Math.max(0, Mu.bloq - 1); F.guardarAuto(); F.recordar(); });
+        });
+      });
+    }
     F.montar(); F.guardarAuto(); F.recordar();
   }
 
@@ -370,7 +504,7 @@
   F.iniciarDia = function (d) {
     var q = s();
     q.dia = d; q.bloque = 0; q.momento = null;
-    q.hoy = { desc: {}, ayudado: {}, hablado: {}, rec: false, sec: {}, msgs: {}, evento: null, nuevos: 0, malo: 0, bueno: 0, salida: 0, tareas: {} };
+    q.hoy = { desc: {}, ayudado: {}, hablado: {}, rec: false, sec: {}, msgs: {}, evento: null, nuevos: 0, malo: 0, bueno: 0, salida: 0, tareas: {}, inv: {} };
     if (d === 3) q.hoy.evento = { id: "recaida_d3", hecho: false };
     else if (d === q.diaRec) q.hoy.evento = { id: "recaida_a", hecho: false };
     Mu.irAAncla("casa", "cama", 0);
@@ -396,11 +530,36 @@
   // Pasa tiempo. n bloques de 8 por día. A la tarde, si la recaída aún no llegó, te alcanza.
   F.tick = function (n) {
     var q = s(); if (q.fase !== "acto2") return;
+    var antes = (HORARIO[q.bloque] || [])[1];
     q.bloque += n;
     F.refrescar();
     if (q.bloque >= NUM.bloques) return F.terminarDia();
+    F.revisarPendientes(false);
+    if (q.bloque >= B.cierra && /^(escuela|patio)$/.test(Mu.lugar()) && !F.enEvento) F.cerrarEscuela();
     var ev = q.hoy.evento;
-    if (ev && !ev.hecho && q.bloque >= 5 && !Mu.bloq) F.eventoRecaida(true);
+    if (ev && !ev.hecho && q.bloque >= ventanaEvento(EVENTOS[q.ruta][ev.id === "recaida_d3" ? "d3" : "a"]).forzar && !Mu.bloq) F.eventoRecaida(true);
+    var ahora = HORARIO[q.bloque];
+    if (ahora && ahora[1] !== antes && PAUSA_EN[ahora[1]] && !F.cierraEscuela && !F.enEvento && !F.terminando) F.pausaHora(ahora);
+  };
+  // Pausa de hora: negro, «10:00 · Recreo» (con timbre si estás en la escuela) y la gente ya en su nuevo lugar.
+  F.pausaHora = function (h) {
+    if (F.enPausa) return; F.enPausa = true;
+    Mu.bloq++; Mu.E.fade = 1; F.montar();
+    if (h[1] !== "Noche" && /^(escuela|patio)$/.test(Mu.lugar())) Au.sfx("timbre");
+    Mu.rotulo(h[0] + "  ·  " + h[1], 1500, true, function () {
+      Mu.fundido(false, 450, function () { Mu.bloq = Math.max(0, Mu.bloq - 1); F.enPausa = false; F.recordar(); });
+    });
+  };
+
+  // De noche cierran la escuela: si sigues ahí, te mandan a tu casa.
+  F.cerrarEscuela = function () {
+    if (F.cierraEscuela) return; F.cierraEscuela = true; Mu.bloq++;
+    Mu.fundido(true, 400, function () {
+      Mu.rotulo("Ya es de noche. El conserje cierra la escuela.", 1700, true, function () {
+        Mu.irAAncla("casa_afuera", "banqueta", 3);
+        Mu.fundido(false, 500, function () { Mu.bloq = Math.max(0, Mu.bloq - 1); F.cierraEscuela = false; F.montar(); F.recordar(); });
+      });
+    });
   };
 
   F.eventoRecaida = function (forzado) {
@@ -568,6 +727,7 @@
 
   Y.alNpc = function (npc) {
     var q = s();
+    if (npc.al) return npc.al(npc);
     if (q.fase !== "acto2" || !npc.persona || !AYUDA[q.ruta][npc.persona]) {
       var textos = npc.texto && npc.texto.length ? npc.texto : (npc.persona === "mama" ? ["Mamá te mira un momento y sigue con lo suyo."] : ["..."]);
       return F.decirBreve(npc.quien, textos);
@@ -626,8 +786,12 @@
     if (ev.tipo === "dormir" && q.fase === "acto2") {
       var yaDesc = q.hoy.desc[clave];
       return D.menu({ titulo: "Tu cama", cancelar: vol, html: '<p class="g-sub">Tu cama. Cinco minutos más. Siempre son cinco minutos más.</p>' }, [
-        { t: "Echarte un rato", off: yaDesc ? "ya descansaste aquí hoy" : "", f: function () { q.hoy.desc[clave] = 1; F.recuperar(1, function () { F.decirBreve("Narración", ["Cierras los ojos un rato. No resuelve nada, pero pesa un poco menos."]); }); } },
-        { t: "Dormir y terminar el día", off: F.pendientes().length ? "te falta: " + F.pendientes()[0].toLowerCase() : "", f: function () { D.menu({ titulo: "Dormir", cancelar: vol, html: '<div class="g-callout soft">Esto termina el día de hoy.</div>' }, [{ t: "Sí, dormir", f: function () { F.terminarDia(); } }, { t: "Todavía no", f: vol }]); } },
+        { t: "Echarte un rato", off: yaDesc ? "ya descansaste aquí hoy" : "", f: function () { q.hoy.desc[clave] = 1; F.recuperar(1, function () { F.decirBreve("Narración", ["Cierras los ojos un rato. Cuando los abres ya pasó un buen rato. No resuelve nada, pero pesa un poco menos."]); }, 2); } },
+        { t: "Dormir y terminar el día", off: q.bloque < B.tarde ? "todavía es temprano" : "", f: function () {
+          var falta = F.pendientes();
+          D.menu({ titulo: "Dormir", cancelar: vol, html: '<div class="g-callout soft">Esto termina el día de hoy.' + (falta.length ? " Lo que no hiciste se queda sin hacer: " + falta.join(", ").toLowerCase() + "." : "") + "</div>" },
+            [{ t: "Sí, dormir", f: function () { F.revisarPendientes(true); F.terminarDia(); } }, { t: "Todavía no", f: vol }]);
+        } },
         { t: "Nada", f: vol }
       ]);
     }
@@ -671,6 +835,7 @@
   };
   F.elegirMusica = function (tipo, escena) {
     var l = (Y.MUSICA && Y.MUSICA[tipo]) || [], c = F.ctxMusica(escena);
+    if (tipo === "mundo") c.momento = F.momentoSala();      // la canción especial solo suena donde está el momento de hoy
     for (var i = 0; i < l.length; i++) { try { if ((tipo !== "mundo" || !F.veto[l[i].pista]) && (!l[i].cuando || l[i].cuando(c))) return l[i].pista; } catch (e) {} }
     return null;
   };
@@ -685,7 +850,10 @@
     Au.musica(n); Au.desentonada(q.ruta === 3 && !ESPECIALES[n]);
   };
   F.musicaCont = function (escena) {       // música de escena contemplativa: la primera regla que cumpla; si no, la genérica
-    var n = F.elegirMusica("contemplativa", escena) || "contemplativa";
+    var q = s(), n = (q.hoy && q.hoy.forzar) || F.elegirMusica("contemplativa", escena) || "contemplativa";
+    if (q.fase === "acto2" && q.hoy) {        // este momento ya se gastó: la canción no vuelve a tocar otro día
+      q.contUsadas = q.contUsadas || {}; q.contUsadas[n] = q.dia; q.hoy.contVisto = 1; q.hoy.forzar = null;
+    }
     F.enCont = true; F.contPista = n; F.sigue = null;
     Au.desentonada(false);
     Au.drop(n);
@@ -720,7 +888,7 @@
   };
   F.haySalida = function () {
     var q = s();
-    return q.fase === "acto2" && q.bloque >= 3 && q.bloque < 7 && !q.hoy.salida;
+    return q.fase === "acto2" && q.bloque >= B.salida && q.bloque < B.noche && !q.hoy.salida;
   };
   F.parada = function (ev) {
     var q = s(), vol = function () { F.recordar(); };
@@ -742,12 +910,12 @@
         Mu.bloq--;
         F.decirBreve("Narración", P.txt);
         var prev = D.alCerrar;       // al cerrar el texto pasa el tiempo
-        D.alCerrar = function () { D.alCerrar = prev; if (prev) prev(); F.tick(1); };
+        D.alCerrar = function () { D.alCerrar = prev; if (prev) prev(); F.tick(P.bloques || 1); F.montar(); };
       });
     }
     Mu.fundido(true, 500, function () {
-      Mu.rotulo("En el camión…", 1100, true, function () {
-        if (!tono || !Y.Cont) return cerrar();           // día neutro: no se dispara nada
+      Mu.rotulo(P.rot || "En el camión…", 1100, true, function () {
+        if (!tono || !Y.Cont || !F.momentoHoy("trayecto", true)) return cerrar();   // día neutro (o ya hubo momento): no se dispara nada
         F.musicaCont("trayecto");
         // la escena entra desde el negro y sale al negro (sin destello del mundo entre medias)
         Y.Cont.mostrar("trayecto", function () { F.musicaMundo(true); Est.logro("pausa"); cerrar(); }, true);
@@ -755,22 +923,37 @@
     });
   };
 
-  F.recuperar = function (n, despues) {
+  F.recuperar = function (n, despues, bloques) {
     var q = s();
     q.estamina = clamp(q.estamina + n, 0, NUM.estMax); F.refrescar();
     Au.sfx("bateria_sube");
     if (despues) despues();
     // el texto cierra y entonces pasa el tiempo
     var prev = D.alCerrar;
-    D.alCerrar = function () { D.alCerrar = prev; if (prev) prev(); F.tick(1); };
+    D.alCerrar = function () { D.alCerrar = prev; if (prev) prev(); F.tick(bloques || 1); };
   };
 
   // Una escena contemplativa solo se abre en su momento: cuando para ese lugar toca una de las canciones especiales
   // (Duet, Sunset of Seven Suns, It's Raining Somewhere Else, según musica_config.js) y solo una vez al día. Así no se «farmea» energía.
-  F.contDisponible = function (ev) {
-    var q = s(); if (!q || q.fase !== "acto2" || !q.hoy || q.hoy.contVisto) return false;
-    return !!ESPECIALES[F.elegirMusica("contemplativa", ev.escena)];
+  // Los momentos especiales son pocos: máximo 2 por partida, nunca dos días seguidos, y cada canción especial (Duet, Sunset,
+  // It's Raining…) solo una vez. Devuelve la canción del momento si hoy toca en esa escena; si no, null.
+  // cualquiera = true acepta también la canción genérica (el camión: basta con que el día haya sido muy bueno o muy malo).
+  var MAX_MOMENTOS = 2;
+  F.momentoHoy = function (escena, cualquiera) {
+    var q = s(); if (!q || q.fase !== "acto2" || !q.hoy || q.hoy.contVisto) return null;
+    if (q.hoy.forzar) return q.hoy.forzar;                                   // truco
+    var n = F.elegirMusica("contemplativa", escena); if (!n || (!ESPECIALES[n] && !cualquiera)) return null;
+    var u = q.contUsadas || {}, dias = Object.keys(u).map(function (k) { return u[k]; });
+    if (u[n] || dias.length >= MAX_MOMENTOS || dias.indexOf(q.dia - 1) >= 0) return null;
+    return n;
   };
+  // ¿Hay un momento disponible en la sala donde estás? (para que su canción suene al llegar ahí)
+  F.momentoSala = function () {
+    var M = window.YSD_DATOS.mapas[Mu.E.mapa], r = null;
+    ((M && M.eventos) || []).forEach(function (ev) { if (!r && ev.tipo === "contemplar") r = F.momentoHoy(ev.escena); });
+    return r;
+  };
+  F.contDisponible = function (ev) { return !!F.momentoHoy(ev.escena); };
   Mu.contDisponible = F.contDisponible;
   F.contemplar = function (ev, clave) {
     var q = s();
@@ -810,4 +993,86 @@
     // moverse entre salas de un mismo lugar (cuarto, pasillo, cocina) no gasta tiempo; cambiar de lugar sí
     // (cambiar de lugar ya no gasta tiempo: el tiempo pasa al cumplir los pendientes del día y al hablar, descansar o salir con amigos)
   };
+
+  /* ====================== Trucos (como los de GTA) ====================== */
+  // Se escriben con el teclado mientras juegas, sin espacios (p. ej. «sunset»). Mientras escribes un código, la C y la M
+  // no abren el celular ni el menú. En celular: toca 5 veces seguidas la esquina de arriba a la izquierda (el reloj) y se
+  // abre el menú de trucos. Con trucos la partida ya no gana logros.
+  var LUGAR_MOMENTO = {
+    sunset: { mapa: "patio", anc: "banca", texto: "Ve a la banca del patio" },
+    lluvia: { mapa: "patio", anc: "banca", texto: "Ve a la banca del patio (está lloviendo)" },
+    duet: { mapa: "casa", anc: "ventana", texto: "Ve a la ventana de tu cuarto" }
+  };
+  var TRUCOS = [
+    { cod: "trucosysd", n: "Abre este menú", f: function () { F.menuTrucos(); } },
+    { cod: "act2", n: "Saltar a los días (acto 2)", f: function () { return trucoActo2(); } },
+    { cod: "sunset", n: "Atardecer: el momento de «Sunset»", f: function () { return trucoMomento("sunset"); } },
+    { cod: "raining", n: "Lluvia: el momento de «It's Raining Somewhere Else»", f: function () { return trucoMomento("lluvia"); } },
+    { cod: "duet", n: "Noche: el momento de «Duet»", f: function () { return trucoMomento("duet"); } },
+    { cod: "fulleng", n: "Energía llena y sin carga", f: function () { var q = s(); q.estamina = NUM.estMax; q.carga = 0; Au.sfx("bateria_sube"); F.refrescar(); return true; } },
+    { cod: "neverending", n: "Último día, camino al final secreto", f: function () { return trucoFinal(); } }
+  ];
+  F.TRUCOS = TRUCOS;
+  function soloDias() { var q = s(); if (q && q.fase === "acto2" && q.hoy) return true; Mu.aviso("Ese truco funciona en los días. Primero escribe ACT2.", 3800); return false; }
+  function trucoActo2() {
+    var q = s(); if (q.fase !== "acto1") { Mu.aviso("Ya estás en los días.", 3000); return false; }
+    if (!q.ruta) Y.calcularRuta();
+    if (D.menuAbierto()) D.cerrarMenu();
+    Mu.limpiarZonas(); F.empezarActo2(); return true;
+  }
+  // Prepara el día para que el momento pase: la hora, el clima y el ánimo que pide la canción. Tú vas al lugar y suena.
+  function trucoMomento(n) {
+    if (!soloDias()) return false;
+    var q = s(), h = q.hoy;
+    if (n === "sunset") { q.bloque = B.tarde; q.clima[q.dia - 1] = "soleado"; h.bueno = 1; h.malo = 0; h.rec = false; q.apoyo = Math.max(q.apoyo, 2); q.estamina = Math.max(q.estamina, 4); q.recaidas = Math.min(q.recaidas, 1); }
+    if (n === "lluvia") { q.clima[q.dia - 1] = "lluvia"; if (q.bloque >= B.cierra) q.bloque = B.tarde; }
+    if (n === "duet") { q.bloque = Math.max(q.bloque, B.noche); h.malo = 1; }
+    h.contVisto = 0; h.forzar = n; if (q.contUsadas) delete q.contUsadas[n];
+    F.refrescar(); F.montar(); F.recordar();
+    if (n === "duet" && /^(escuela|patio)$/.test(Mu.lugar())) F.cerrarEscuela();
+    return true;
+  }
+  function trucoFinal() {
+    if (!soloDias()) return false;
+    var q = s();
+    q.apoyo = 3; q.recaidas = 0; q.carga = 0; q.estamina = NUM.estMax; q.oculto = Math.max(q.oculto || 0, 36);
+    if (D.menuAbierto()) D.cerrarMenu();
+    Mu.limpiarZonas();
+    F.iniciarDia(3);
+    q.hoy.evento = null;                 // sin la recaída del último día: si llegas a la noche y duermes, sale el final secreto
+    F.montar();
+    return true;
+  }
+  function usarTruco(t) {
+    var q = s(); if (!q || q.fase === "fin" || F.terminando || F.cerrando) return;
+    if (D.menuAbierto()) { D.cerrarMenu(); F.recordar(); }     // si una letra abrió un menú a medio código, se cierra
+    var ok = t.f();
+    if (ok !== false && t.cod !== "truquito") {
+      q.trucos = true;
+      Mu.aviso("Truco activado: " + t.n, 4000, "logro", "truco");
+    }
+  }
+  F.menuTrucos = function () {
+    var q = s(); if (!q || q.fase === "fin" || Mu.modo || D.activo() || Mu.bloq) return;
+    D.menu({ titulo: "Trucos", cancelar: function () { F.recordar(); }, html: '<p class="g-sub">Para probar el juego. En computadora también se escriben mientras caminas, sin espacios. Con trucos la partida ya no gana logros.</p>' },
+      TRUCOS.filter(function (t) { return t.cod !== "truquito"; }).map(function (t) {
+        return { t: t.cod.toUpperCase() + " · " + t.n, f: function () { F.recordar(); usarTruco(t); } };
+      }).concat([{ t: "Cerrar", f: function () { F.recordar(); } }]));
+  };
+  Mu.alTrucos = F.menuTrucos;
+  var tecleado = "", ultTecla = 0;
+  document.addEventListener("keydown", function (ev) {
+    if (!Y.s || ev.ctrlKey || ev.metaKey || ev.altKey || !ev.key || ev.key.length !== 1 || !/[a-z0-9ñ]/i.test(ev.key)) return;
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test((ev.target && ev.target.tagName) || "") || !Y.canvas || !Y.canvas.offsetParent) return;
+    var t = Date.now(); if (t - ultTecla > 2500) tecleado = ""; ultTecla = t;
+    tecleado = (tecleado + ev.key.toLowerCase()).slice(-14);
+    var hecho = null, aMedias = false;
+    TRUCOS.forEach(function (tr) {
+      if (!hecho && tecleado.slice(-tr.cod.length) === tr.cod) hecho = tr;
+      for (var k = 2; k < tr.cod.length; k++) if (tecleado.slice(-k) === tr.cod.slice(0, k)) aMedias = true;
+    });
+    // a medio código, las teclas de acción (C celular, M menú, Z, X) no hacen lo suyo; las de caminar sí
+    if (aMedias && /^[cmzx]$/i.test(ev.key)) { ev.preventDefault(); ev.stopPropagation(); }
+    if (hecho) { tecleado = ""; ev.preventDefault(); ev.stopPropagation(); usarTruco(hecho); }
+  }, true);
 })();

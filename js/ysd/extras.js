@@ -76,6 +76,7 @@
       if (m.comida && i >= 1) s.flags.comida = 1;
       if (m.confianza) { s.intentos++; Est.logro("primera_palabra"); if (i === 0) { F.cambiarApoyo(1); if (Y.Tarjetas) Y.Tarjetas.desbloquear("hablar_amigo"); } }
       if (m.ultimo) Est.logro("ultimo_mensaje");
+      if (F.alResponder) F.alResponder(m, i);          // si era una invitación y dijiste que sí, se vuelve objetivo
       F.refrescar(); Cel.abrir();
     }
     if (m.ultimo) return enviar();
@@ -265,7 +266,7 @@
             ctx.fillStyle = "#f5f5f5"; ctx.font = "15px 'Open Sans', sans-serif"; ctx.textAlign = "center";
             ctx.fillText(TEXTOS[escena][clima], W / 2, H - 30);
             ctx.fillStyle = "#8aa0d0"; ctx.font = "12px 'Open Sans', sans-serif";
-            if (t0 >= PERMANENCIA) ctx.fillText("Pulsa cualquier tecla para volver", W / 2, H - 12); ctx.textAlign = "left";
+            ctx.fillText(t0 >= PERMANENCIA ? "Pulsa Z (o cualquier tecla, o toca la pantalla) para volver" : "Quédate un momento…", W / 2, H - 12); ctx.textAlign = "left";
           }
         }
       };

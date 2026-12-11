@@ -6,7 +6,7 @@
 // `mundo` (recorrido) y `contemplativa` (escena): la primera regla cuya condición se cumpla. Variables de c:
 //   acto (1|2), camino ("bueno"|"neutro"|"malo": ánimo de la partida), tono ("bueno"|"malo"|null: lo que pasó hoy antes),
 //   hora ("manana"|"tarde"|"noche"), clima ("soleado"|"nublado"|"lluvia"), mapa (sala), lugar (casa|camino|escuela|patio: la calle, afuera de la casa y la entrada de la escuela son «camino»), escena ("ventana"|"banca"|"trayecto"),
-//   ruta (0..4), estamina, recaidas, apoyo, bloque, dia.
+//   ruta (0..4), estamina, recaidas, apoyo, bloque, dia. Solo en `mundo`: momento (la canción especial del momento disponible en esta sala, o null).
 (function () {
   "use strict";
   var Y = window.YSD = window.YSD || {};
@@ -26,9 +26,11 @@
       lluvia: { bucle: [0, 18],  drop: 18 }
     },
     mundo: [
-      { pista: "lluvia", cuando: function (c) { return c.acto === 2 && (c.lugar === "camino" || c.lugar === "patio") && lluvia(c); } },
-      { pista: "sunset", cuando: function (c) { return c.acto === 2 && c.camino === "bueno" && c.hora === "tarde" && c.tono === "bueno"; } },
-      { pista: "duet",   cuando: function (c) { return c.acto === 2 && c.camino === "malo"; } },
+      // Las especiales ya no suenan por todos lados: solo en la sala donde hoy hay un momento contemplativo (c.momento),
+      // y después de la escena siguen hasta dormir. Así no se repiten diario (ver F.momentoHoy en flujo.js).
+      { pista: "lluvia", cuando: function (c) { return c.momento === "lluvia"; } },
+      { pista: "sunset", cuando: function (c) { return c.momento === "sunset"; } },
+      { pista: "duet",   cuando: function (c) { return c.momento === "duet"; } },
       { pista: "12am",   cuando: function (c) { return c.hora === "noche" && c.mapa === "casa_cuarto"; } },
       { pista: "13am",   cuando: function (c) { return c.hora === "noche" && casa(c); } },
       { pista: "espacios",   cuando: function (c) { return c.tono === "malo" && casa(c); } },

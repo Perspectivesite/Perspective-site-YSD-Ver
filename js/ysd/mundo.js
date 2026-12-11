@@ -260,7 +260,17 @@
   function libreEntrada() { return !Mu.bloq && !E.trans && !Mu.modo && !Y.modal && !Mu.cargando; }
 
   function conectar() {
-    canvas.addEventListener("keydown", function (ev) {
+    canvas.addEventListener("keydown", alTeclear);
+    // Si el foco se quedó fuera del lienzo (en un botón del panel o en la página), las teclas igual llegan al juego:
+    // así para salir de una escena contemplativa o seguir caminando no hay que agarrar el mouse y hacer clic.
+    document.addEventListener("keydown", function (ev) {
+      var tg = ev.target || {};
+      if (tg === canvas || ev.defaultPrevented || /^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName || "") || !canvas.offsetParent) return;
+      if (Mu.modo && Mu.modo.tecla) { alTeclear(ev); canvas.focus({ preventScroll: true }); return; }
+      if ((tg === document.body || tg === document.documentElement) && libreEntrada() && Mu.E.mapa) { alTeclear(ev); if (ev.defaultPrevented) canvas.focus({ preventScroll: true }); }
+    });
+    document.addEventListener("keyup", function (ev) { if (ev.target !== canvas) { var k = MAPA_TECLAS[ev.key]; if (k) teclas[k] = false; } });
+    function alTeclear(ev) {
       if (Mu.modo && Mu.modo.tecla) { if (Mu.modo.tecla(ev)) ev.preventDefault(); return; }
       if (!libreEntrada()) return;
       Y.Son.iniciar();
@@ -269,10 +279,18 @@
       else if (ev.key === "z" || ev.key === "Z" || ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); if (!ev.repeat) Mu.interactuar(); }
       else if ((ev.key === "Escape" || ev.key === "m" || ev.key === "M") && Y.abrirMenu) { ev.preventDefault(); ev.stopPropagation(); Y.abrirMenu(); }
       else if ((ev.key === "c" || ev.key === "C") && Y.Celular && Y.s && Y.s.fase === "acto2") { ev.preventDefault(); ev.stopPropagation(); Y.Celular.abrir(); }
-    });
+    }
     canvas.addEventListener("keyup", function (ev) { if (Mu.modo && Mu.modo.arriba) Mu.modo.arriba(ev); var k = MAPA_TECLAS[ev.key]; if (k) teclas[k] = false; });
     canvas.addEventListener("blur", function () { Object.keys(teclas).forEach(function (k) { teclas[k] = false; }); });
-    canvas.addEventListener("click", function () { Y.Son.iniciar(); canvas.focus({ preventScroll: true }); if (Mu.modo && Mu.modo.clic) Mu.modo.clic(); });
+    var toquesReloj = [];
+    canvas.addEventListener("click", function (ev) {
+      Y.Son.iniciar(); canvas.focus({ preventScroll: true }); if (Mu.modo && Mu.modo.clic) return Mu.modo.clic();
+      // 5 toques seguidos en la esquina del reloj abren el menú de trucos (para celular, donde no se pueden escribir)
+      var r = canvas.getBoundingClientRect(), x = (ev.clientX - r.left) * W / r.width, y = (ev.clientY - r.top) * H / r.height, t = performance.now();
+      if (x > 180 || y > 46) return;
+      toquesReloj = toquesReloj.filter(function (k) { return t - k < 2500; }); toquesReloj.push(t);
+      if (toquesReloj.length >= 5 && Mu.alTrucos) { toquesReloj = []; Mu.alTrucos(); }
+    });
     canvas.addEventListener("pointerdown", function (ev) { if (Mu.modo && Mu.modo.puntero) Mu.modo.puntero(ev, canvas); });
   }
   // Para el joystick táctil: pulsa o suelta una dirección ("i","d","u","b","s") o la acción ("z").
@@ -402,7 +420,16 @@
   }
 
   // Aviso corto arriba a la derecha (p. ej. «Nuevo mensaje»).
-  Mu.aviso = function (texto, ms) { E.aviso = { texto: texto, t0: performance.now(), ms: ms || 4000 }; };
+  // Avisos en fila (uno tras otro). Esperan a que no haya negro ni rótulo para empezar a contar; sfx suena cuando aparece.
+  // grupo: un aviso nuevo del mismo grupo reemplaza a los viejos (p. ej. solo importa el objetivo más reciente).
+  Mu.aviso = function (texto, ms, sfx, grupo) {
+    E.avisos = E.avisos || [];
+    if (grupo) E.avisos = E.avisos.filter(function (a, i) { return a.grupo !== grupo || (i === 0 && a.t0 != null && performance.now() - a.t0 < 900); });
+    if (E.avisos.some(function (a) { return a.texto === texto; })) return;
+    E.avisos.push({ texto: texto, t0: null, ms: ms || 4000, sfx: sfx, grupo: grupo });
+    if (E.avisos.length > 4) E.avisos.splice(1, 1);
+  };
+  Mu.avisoActual = function () { var a = E.avisos && E.avisos[0]; return a && a.t0 != null ? a.texto : ""; };
 
   function camara() {
     var mw = PW, mh = PH, z = marco();
@@ -747,9 +774,9 @@
 
   function dibujar(ctx) {
     ctx.fillStyle = "#0b0f1a"; ctx.fillRect(0, 0, W, H);
-    if (Mu.modo) { Mu.modo.dibujar(ctx); pie(ctx); return; }
+    if (Mu.modo) { Mu.modo.dibujar(ctx); pie(ctx, true); return; }
     if (!M) return;
-    if (Mu.cargando) { pie(ctx); return; }          // la sala se está cargando: pantalla negra, sin mostrar nada a medias
+    if (Mu.cargando) { pie(ctx, true); return; }          // la sala se está cargando: pantalla negra, sin mostrar nada a medias
     var cam = camara(), ts = sprite("ysd_tiles").img, mc = sprite("ysd_per_mc_walk").img, im = imgs[E.mapa], pintada = fondoListo();
     var hor = pintada ? null : hornear(ts);
     if (hor && hor.vent) cieloVentana(ctx, cam);              // detrás de los tiles: solo se ve por el cristal vacío de las ventanas
@@ -853,11 +880,30 @@
     ctx.restore();
   }
 
-  function pie(ctx) {
-    var av = E.aviso;
-    if (av) {
+  // Reloj de la esquina (acto 2): la hora y qué toca («8:00 · Primera clase»).
+  function reloj(ctx) {
+    var r = Mu.reloj && Mu.reloj(); if (!r) return;
+    ctx.save(); ctx.font = "bold 15px 'Open Sans', sans-serif";
+    var w1 = ctx.measureText(r[0]).width; ctx.font = "12px 'Open Sans', sans-serif";
+    var w = 34 + w1 + 8 + ctx.measureText(r[1]).width + 12, x = 10, y = 10;
+    ctx.fillStyle = "rgba(11,15,26,.78)"; ctx.fillRect(x, y, w, 28);
+    ctx.fillStyle = "#07acec"; ctx.fillRect(x, y, 3, 28);
+    var cx = x + 18, cy = y + 14;                       // carátula
+    ctx.strokeStyle = "#f5f5f5"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(cx, cy, 7, 0, Math.PI * 2); ctx.stroke();
+    var hm = r[0].split(":"), ah = ((+hm[0] % 12) + (+hm[1]) / 60) / 12 * Math.PI * 2 - Math.PI / 2, am = (+hm[1]) / 60 * Math.PI * 2 - Math.PI / 2;
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(ah) * 4, cy + Math.sin(ah) * 4); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(am) * 5.5, cy + Math.sin(am) * 5.5); ctx.stroke();
+    ctx.textAlign = "left"; ctx.fillStyle = "#f5f5f5"; ctx.font = "bold 15px 'Open Sans', sans-serif"; ctx.fillText(r[0], x + 32, y + 19);
+    ctx.fillStyle = "#b9c4dc"; ctx.font = "12px 'Open Sans', sans-serif"; ctx.fillText(r[1], x + 32 + w1 + 8, y + 19);
+    ctx.restore();
+  }
+
+  function pie(ctx, sinReloj) {
+    if (!sinReloj) reloj(ctx);
+    var av = E.avisos && E.avisos[0];
+    if (av && av.t0 == null && E.fade < 0.3 && !E.rot) { av.t0 = performance.now(); if (av.sfx) Y.Audio.sfx(av.sfx); }
+    if (av && av.t0 != null) {
       var tr = performance.now() - av.t0;
-      if (tr > av.ms) E.aviso = null;
+      if (tr > av.ms) E.avisos.shift();
       else {
         var al = Math.min(1, tr / 200, (av.ms - tr) / 400);
         ctx.save(); ctx.globalAlpha = al; ctx.font = "bold 14px 'Open Sans', sans-serif";

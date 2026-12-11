@@ -82,7 +82,8 @@
     var seg = "", i, est = q.estamina, cls = est <= 1 ? " critica" : est <= 3 ? " baja" : "";
     for (i = 0; i < Est.NUM.estMax; i++) seg += '<i class="' + (i < est ? "on" : "") + '"></i>';
     var nuevos = Y.Celular && q.fase === "acto2" && q.hoy ? Y.Celular.sinLeer() : 0;
-    var lugar = q.fase === "acto2" ? "Día " + q.dia + " · " + HORAS[F.hora()] + " · " + Y.clima() : "Lunes de septiembre";
+    var rl = F.reloj && F.reloj();
+    var lugar = q.fase === "acto2" ? "Día " + q.dia + " · " + (rl ? rl[0] + " · " + rl[1].toLowerCase() : HORAS[F.hora()]) + " · " + Y.clima() : "Lunes de septiembre";
     var ob = Mu.objetivo ? "Objetivo: " + Mu.objetivo.texto : "";
     hud.innerHTML = '<span>Energía <span class="ysd-bat' + cls + '" role="img" aria-label="Energía ' + est + " de " + Est.NUM.estMax + '">' + seg + "</span></span>" +
       "<span>" + esc(lugar) + "</span>" +

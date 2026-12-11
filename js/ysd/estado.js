@@ -27,6 +27,7 @@
   if (window.Logros) Object.keys(Est.logros).forEach(function (id) { window.Logros.dar("ysd", id, Est.logros[id]); });
   Est.logro = function (id) {
     if (Est.logros[id]) return false;
+    if (Y.s && Y.s.trucos) return false;          // con trucos no se ganan logros (no ensucian los porcentajes de la base)
     var l = Est.LOGROS.filter(function (x) { return x.id === id; })[0];
     if (!l) return false;
     Est.logros[id] = Date.now();

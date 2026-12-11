@@ -533,6 +533,7 @@ class Sala:
         self.id, self.M = sid, MAPAS[sid]
         self.w, self.h = self.M["w"] * T, self.M["h"] * T
         self.det = Image.new("RGBA", (self.w, self.h), (0, 0, 0, 0))
+        self.sob = Image.new("RGBA", (self.w, self.h), (0, 0, 0, 0))     # capa 3: encima de los personajes
         self.som = Image.new("RGBA", (self.w, self.h), (0, 0, 0, 0))
         self.ds = ImageDraw.Draw(self.som)
         self.col = Image.new("RGBA", (self.w, self.h), (0, 0, 0, 0))
@@ -544,11 +545,20 @@ class Sala:
         self.dc = dc
         self.libres = []
 
-    def poner(self, img, x, y, base=None, sombra_rx=None):
-        """Pega img con su esquina en (x, y) px. base = (x0, y0, x1, y1) en px: lo que no se puede pisar."""
+    def poner(self, img, x, y, base=None, sombra_rx=None, encima=None):
+        """Pega img con su esquina en (x, y) px. base = (x0, y0, x1, y1) en px: lo que no se puede pisar.
+        encima: None = todo debajo del personaje; True = todo encima (papel picado); un número n = los n px de abajo van
+        debajo y lo demás encima (así se puede pasar «por detrás» de una canasta o del vocho)."""
         if sombra_rx:
             sombra(self.ds, x + img.width // 2, y + img.height - 1, sombra_rx)
-        self.det.alpha_composite(img, (int(x), int(y)))
+        if encima is True:
+            self.sob.alpha_composite(img, (int(x), int(y)))
+        elif encima:
+            corte = max(0, img.height - encima)
+            self.sob.alpha_composite(img.crop((0, 0, img.width, corte)), (int(x), int(y)))
+            self.det.alpha_composite(img.crop((0, corte, img.width, img.height)), (int(x), int(y) + corte))
+        else:
+            self.det.alpha_composite(img, (int(x), int(y)))
         if base:
             self.dc.rectangle(base, fill=(255, 0, 0, 255))
 
@@ -562,6 +572,11 @@ class Sala:
         final.alpha_composite(self.som)
         final.alpha_composite(self.det)
         final.save(os.path.join(SALAS, self.id + "_detalle.png"))
+        ruta_sob = os.path.join(SALAS, self.id + "_sobre.png")
+        if self.sob.getbbox():
+            self.sob.save(ruta_sob)
+        elif os.path.exists(ruta_sob):
+            os.remove(ruta_sob)
         self.col.save(os.path.join(SALAS, self.id + "_col.png"))
 
 
@@ -578,7 +593,7 @@ def decorar():
     hechas = []
     # --- pasillo de la escuela
     S = Sala("escuela_pasillo")
-    S.poner(papel_picado(S.w), 0, 2)
+    S.poner(papel_picado(S.w), 0, 2, encima=True)
     S.poner(tablero(), 4, 34)
     S.poner(reloj(), 8 * T + 9, 36)
     S.poner(extintor(), 5 * T + 11, 40)
@@ -588,7 +603,7 @@ def decorar():
 
     # --- ala de salones: puertas cerradas con su letrero, la puerta de los baños, cartel y papel picado
     S = Sala("escuela_ala")
-    S.poner(papel_picado(S.w), 0, 2)
+    S.poner(papel_picado(S.w), 0, 2, encima=True)
     S.poner(puerta_salon("DIRECCION", doble=True), 1 * T, 30)
     S.poner(puerta_salon("1°A"), 8 * T, 30)
     S.poner(puerta_salon("2°A"), 11 * T, 30)
@@ -655,9 +670,9 @@ def decorar():
             dl.arc([fx - 16, cy - 16, fx + 16, cy + 16], 270 if lado == 0 else 90, 90 if lado == 0 else 270, fill=blanco, width=2)
         for lado, ax in ((0, x0 - 18), (1, x1 - 12)):       # canastas fuera de cada extremo
             ar = aro()
-            S.poner(ar, ax, cy - ar.height + 8, (ax + 10, cy - 6, ax + 20, cy + 8), 10)
-    co = cooperativa(); S.poner(co, 12 * T, 10 * T - co.height, (12 * T + 4, 8 * T + 30, 15 * T - 5, 10 * T - 1), 40)
-    b = bebedero(); x, y = en_tile(b, 9, 2, dy=-4); S.poner(b, x, y, (9 * T + 2, 2 * T, 9 * T + 29, 2 * T + 24), 12)
+            S.poner(ar, ax, cy - ar.height + 8, (ax + 10, cy - 6, ax + 20, cy + 8), 10, encima=ar.height - 27)   # tablero y aro encima; el poste, debajo
+    co = cooperativa(); S.poner(co, 12 * T, 10 * T - co.height, (12 * T + 4, 8 * T + 30, 15 * T - 5, 10 * T - 1), 40, encima=26)
+    b = bebedero(); x, y = en_tile(b, 9, 2, dy=-4); S.poner(b, x, y, (9 * T + 2, 2 * T, 9 * T + 29, 2 * T + 24), 12)   # pegado a la malla: nadie pasa por detrás
     for tx in (1, 18):
         bo = bote((60, 140, 80)); x, y = en_tile(bo, tx, 4, dy=-4); S.poner(bo, x, y, (tx * T + 7, 4 * T + 10, tx * T + 24, 4 * T + 28), 8)
     S.guardar(); hechas.append(S.id)
@@ -681,7 +696,7 @@ def decorar():
 
     # --- calle: vocho estacionado, tambos y coladeras
     S = Sala("camino")
-    v = vocho(); S.poner(v, 28 * T + 4, 10 * T - v.height + 2, (28 * T + 6, 9 * T + 4, 31 * T - 6, 10 * T - 2), 40)
+    v = vocho(); S.poner(v, 28 * T + 4, 10 * T - v.height + 2, (28 * T + 6, 9 * T + 4, 31 * T - 6, 10 * T - 2), 40, encima=16)
     for tx in (10, 33):
         ta = tambo(); x, y = en_tile(ta, tx, 4, dy=-4); S.poner(ta, x, y, (tx * T + 6, 4 * T + 8, tx * T + 25, 4 * T + 28), 9)
     for tx in (5, 19, 37):
