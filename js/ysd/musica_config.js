@@ -5,7 +5,7 @@
 //   Al levantarte de la escena la canción sigue completa (ya no vuelve al bucle) hasta que cambies de sala; al terminar vuelve al segundo 0.
 // `mundo` (recorrido) y `contemplativa` (escena): la primera regla cuya condición se cumpla. Variables de c:
 //   acto (1|2), camino ("bueno"|"neutro"|"malo": ánimo de la partida), tono ("bueno"|"malo"|null: lo que pasó hoy antes),
-//   hora ("manana"|"tarde"|"noche"), clima ("soleado"|"nublado"|"lluvia"), mapa (sala), escena ("ventana"|"banca"|"trayecto"),
+//   hora ("manana"|"tarde"|"noche"), clima ("soleado"|"nublado"|"lluvia"), mapa (sala), lugar (casa|camino|escuela|patio: la calle, afuera de la casa y la entrada de la escuela son «camino»), escena ("ventana"|"banca"|"trayecto"),
 //   ruta (0..4), estamina, recaidas, apoyo, bloque, dia.
 (function () {
   "use strict";
@@ -26,7 +26,7 @@
       lluvia: { bucle: [0, 18],  drop: 18 }
     },
     mundo: [
-      { pista: "lluvia", cuando: function (c) { return c.acto === 2 && (c.mapa === "camino" || c.mapa === "patio") && lluvia(c); } },
+      { pista: "lluvia", cuando: function (c) { return c.acto === 2 && (c.lugar === "camino" || c.lugar === "patio") && lluvia(c); } },
       { pista: "sunset", cuando: function (c) { return c.acto === 2 && c.camino === "bueno" && c.hora === "tarde" && c.tono === "bueno"; } },
       { pista: "duet",   cuando: function (c) { return c.acto === 2 && c.camino === "malo"; } },
       { pista: "12am",   cuando: function (c) { return c.hora === "noche" && c.mapa === "casa_cuarto"; } },
@@ -37,8 +37,8 @@
       { pista: "peligro",    cuando: function (c) { return c.mapa === "escuela_oficina"; } },
       { pista: "biblioteca", cuando: escuela },
       { pista: "arboles",    cuando: function (c) { return c.mapa === "patio"; } },
-      { pista: "nieve",      cuando: function (c) { return c.mapa === "camino" && c.clima !== "soleado"; } },
-      { pista: "antes",      cuando: function (c) { return c.mapa === "camino"; } },
+      { pista: "nieve",      cuando: function (c) { return c.lugar === "camino" && c.clima !== "soleado"; } },
+      { pista: "antes",      cuando: function (c) { return c.lugar === "camino"; } },
       { pista: "respite",    cuando: casa },
       { pista: "frio" }
     ],

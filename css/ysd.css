@@ -88,3 +88,8 @@
   .ysd-gp .g-stage { align-items: flex-start; padding-top: 96px; }
   .ysd-gp #g-panel { width: 94vw; bottom: 170px; max-height: 40vh; }
 }
+
+/* En el celular, mantener el dedo sobre el juego no debe seleccionar texto (trababa el joystick) */
+#juego, #juego * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+#juego input, #juego textarea { -webkit-user-select: text; user-select: text; }
+#juego canvas, .ysd-joy, .ysd-tactil button { touch-action: none; }

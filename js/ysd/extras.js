@@ -108,12 +108,15 @@
     return null;
   }
   var PERMANENCIA = 6000;
+  var VELOCIDAD = { trayecto: [0.004, 0.045] };
   Cont.SOL_ARRIBA = 190;   // px que sube el cielo de mañana/tarde para que se vea el sol (0 = como lo pintaste)
   Cont.mostrar = function (escena, cb, quedarNegro) {
     var hora = Mu.amb.hora, clima = Y.clima(), t0 = 0, hecho = false, J = Y.J;
     var P = "ysd_cont_" + escena + "_", HC = "_" + hora + "_" + clima, H1 = "_" + hora;
     var LCIELO = [P + "cielo" + HC, P + "cielo" + H1, P + "cielo", "ysd_cont_cielo" + HC, "ysd_cont_cielo" + H1];
     var LLEJOS = [P + "lejos" + HC, P + "lejos" + H1, P + "lejos"], LCERCA = [P + "cerca" + HC, P + "cerca" + H1, P + "cerca"];
+    var LMEDIO = [P + "medio" + HC, P + "medio" + H1, P + "medio"];
+    var VEL = VELOCIDAD[escena] || [0, 0];       // px por ms de la capa lejana y la media (el camión avanza; la ventana y la banca no)
     function cerrar() {
       if (hecho || t0 < PERMANENCIA) return; hecho = true;   // los primeros 6 s no se puede salir
       Mu.fundido(true, 300, function () { Mu.modo = null; if (quedarNegro) { if (cb) cb(); } else Mu.fundido(false, 300, function () { if (cb) cb(); }); });
@@ -126,7 +129,7 @@
         tecla: function (ev) { if (ev.key === "Tab") return false; cerrar(); return true; },
         clic: cerrar,
         dibujar: function (ctx) {
-          var mv = Motor.reducirMovimiento ? 0 : 1, t = J.t, cielo = contElegir(LCIELO), lejos = contElegir(LLEJOS), cerca = contElegir(LCERCA);
+          var mv = Motor.reducirMovimiento ? 0 : 1, t = J.t, cielo = contElegir(LCIELO), lejos = contElegir(LLEJOS), cerca = contElegir(LCERCA), medio = contElegir(LMEDIO);
           if (cielo) {
             // el sol de mañana y tarde está pegado al borde de abajo y los edificios lo tapan: subimos la imagen (Cont.SOL_ARRIBA px)
             var dy = hora !== "noche" && clima !== "lluvia" ? Cont.SOL_ARRIBA : 0;
@@ -147,7 +150,8 @@
           }
           }
           // capa lejana en bucle
-          if (lejos) { var o = Math.floor((t * 0.008 * mv) % W); ctx.drawImage(lejos, -o, 0); ctx.drawImage(lejos, W - o, 0); }
+          if (lejos) { var o = Math.floor((t * VEL[0] * mv) % W); ctx.drawImage(lejos, -o, 0); if (o) ctx.drawImage(lejos, W - o, 0); }
+          if (medio) { var o2 = Math.floor((t * VEL[1] * mv) % W); ctx.drawImage(medio, -o2, 0); if (o2) ctx.drawImage(medio, W - o2, 0); }
           // pájaros
           if (!cielo && clima === "soleado" && hora !== "noche" && mv) {
             ctx.strokeStyle = "#0b0f1a"; ctx.lineWidth = 2;
@@ -156,7 +160,7 @@
               ctx.beginPath(); ctx.moveTo(bx - 7, by); ctx.lineTo(bx, by + 4); ctx.lineTo(bx + 7, by); ctx.stroke();
             }
           }
-          if (cerca) ctx.drawImage(cerca, 0, mv ? Math.round(Math.sin(t / 1500) * 1) : 0);
+          if (cerca) ctx.drawImage(cerca, 0, mv && VEL[1] ? Math.round(Math.sin(t / 180) * 0.6) : 0);    // en el camión, un temblor leve
           if (clima === "lluvia" && !cielo) {
             ctx.strokeStyle = "rgba(191,234,255,.5)"; ctx.beginPath();
             for (var r = 0; r < 120; r++) { var rx = (r * 97 + t * 0.05 * mv) % (W + 20), ry = (r * 53 + t * 0.5 * mv) % H; ctx.moveTo(rx, ry); ctx.lineTo(rx - 2, ry + 9); }

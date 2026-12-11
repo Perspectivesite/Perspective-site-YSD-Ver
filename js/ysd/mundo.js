@@ -255,7 +255,7 @@
   };
 
   /* ---------- Entrada ---------- */
-  var MAPA_TECLAS = { ArrowLeft: "i", a: "i", A: "i", ArrowRight: "d", d: "d", D: "d", ArrowUp: "u", w: "u", W: "u", ArrowDown: "b", s: "b", S: "b", Shift: "s" };
+  var MAPA_TECLAS = { ArrowLeft: "i", a: "i", A: "i", ArrowRight: "d", d: "d", D: "d", ArrowUp: "u", w: "u", W: "u", ArrowDown: "b", s: "b", S: "b", x: "s", X: "s" };   // X para correr
   function libreEntrada() { return !Mu.bloq && !E.trans && !Mu.modo && !Y.modal && !Mu.cargando; }
 
   function conectar() {
@@ -266,8 +266,8 @@
       var k = MAPA_TECLAS[ev.key];
       if (k) { teclas[k] = true; ev.preventDefault(); }
       else if (ev.key === "z" || ev.key === "Z" || ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); if (!ev.repeat) Mu.interactuar(); }
-      else if ((ev.key === "Escape" || ev.key === "m" || ev.key === "M") && Y.abrirMenu) { ev.preventDefault(); Y.abrirMenu(); }
-      else if ((ev.key === "c" || ev.key === "C") && Y.Celular && Y.s && Y.s.fase === "acto2") { ev.preventDefault(); Y.Celular.abrir(); }
+      else if ((ev.key === "Escape" || ev.key === "m" || ev.key === "M") && Y.abrirMenu) { ev.preventDefault(); ev.stopPropagation(); Y.abrirMenu(); }
+      else if ((ev.key === "c" || ev.key === "C") && Y.Celular && Y.s && Y.s.fase === "acto2") { ev.preventDefault(); ev.stopPropagation(); Y.Celular.abrir(); }
     });
     canvas.addEventListener("keyup", function (ev) { if (Mu.modo && Mu.modo.arriba) Mu.modo.arriba(ev); var k = MAPA_TECLAS[ev.key]; if (k) teclas[k] = false; });
     canvas.addEventListener("blur", function () { Object.keys(teclas).forEach(function (k) { teclas[k] = false; }); });
@@ -342,12 +342,26 @@
   /* ---------- Acompañante (como en Deltarune: camina detrás de ti) ---------- */
   var rastro = [];
   Mu.seguidor = null;
-  Mu.seguir = function (id) { Mu.seguidor = id; rastro = []; };
+  var DETRAS = [[0, -1], [1, 0], [-1, 0], [0, 1]];        // por E.dir (abajo, izq, der, arriba): dónde queda «detrás»
+  Mu.seguir = function (id, cb) {
+    var n = Mu.npc(id); Mu.seguidor = null; rastro = [];
+    if (!n) { if (cb) cb(); return; }
+    var d = DETRAS[E.dir] || [0, -1], tx = (E.x - 16) / T + d[0] * 0.9, ty = E.y / T - 1 + d[1] * 0.9;
+    var dist = Math.abs(tx - n.x) + Math.abs(ty - n.y);
+    if (dist < 0.2) { Mu.seguidor = id; if (cb) cb(); return; }
+    Mu.bloq++; E.mov = false;
+    Mu.mover(id, tx, ty, Math.min(1400, 260 + dist * 320), function () {
+      n.dir = E.dir; Mu.seguidor = id; Mu.bloq = Math.max(0, Mu.bloq - 1);
+      rastro = [[E.x - d[0] * 30, E.y - d[1] * 30, E.dir]];
+      if (cb) cb();
+    });
+  };
   Mu.dejarDeSeguir = function () { Mu.seguidor = null; rastro = []; };
   function moverSeguidor(dt) {
     var n = Mu.seguidor && Mu.npc(Mu.seguidor); if (!n) return;
-    if (n.mapa !== E.mapa) {                        // cambió de sala: aparece contigo
-      n.mapa = E.mapa; rastro = []; n.x = (E.x - 16) / T; n.y = E.y / T - 1; n.dir = E.dir;
+    if (n.mapa !== E.mapa) {                        // cambió de sala: entra contigo por la puerta, un paso detrás
+      var dd = DETRAS[E.dir] || [0, -1];
+      n.mapa = E.mapa; rastro = []; n.x = (E.x - 16) / T + dd[0] * 0.9; n.y = E.y / T - 1 + dd[1] * 0.9; n.dir = E.dir;
     }
     var u = rastro[rastro.length - 1];
     if (E.mov && (!u || Math.abs(u[0] - E.x) + Math.abs(u[1] - E.y) >= 2)) rastro.push([E.x, E.y, E.dir]);
@@ -363,6 +377,29 @@
     }
     if (n.andando) n.anim = (n.anim || 0) + dt;
   }
+  // Lugares para quedarte mirando (escenas contemplativas): un destello que flota encima y, de cerca, «Z · Quedarte mirando».
+  // Si ya lo miraste hoy, el destello se ve apagado.
+  function lugaresContemplar(ctx, cam) {
+    var q = Y.s, t = Motor.reducirMovimiento ? 0 : J.t;
+    (M.eventos || []).forEach(function (ev) {
+      if (ev.tipo !== "contemplar") return;
+      var visto = q && q.hoy && q.hoy.desc && q.hoy.desc[ev.x + "_" + ev.y];
+      var cx = Math.round((ev.x + (ev.w || 1) / 2) * T - cam.x), cy = Math.round(ev.y * T - 14 - cam.y + Math.sin(t / 400) * 3);
+      var a = visto ? 0.35 : 0.65 + 0.35 * Math.sin(t / 300), r = 5 + (visto ? 0 : Math.sin(t / 300));
+      ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = visto ? "#9aa6c8" : "#dfe9ff";
+      ctx.beginPath(); ctx.moveTo(cx, cy - r * 1.8); ctx.lineTo(cx + r * 0.45, cy - r * 0.45); ctx.lineTo(cx + r * 1.8, cy); ctx.lineTo(cx + r * 0.45, cy + r * 0.45);
+      ctx.lineTo(cx, cy + r * 1.8); ctx.lineTo(cx - r * 0.45, cy + r * 0.45); ctx.lineTo(cx - r * 1.8, cy); ctx.lineTo(cx - r * 0.45, cy - r * 0.45); ctx.closePath(); ctx.fill();
+      var dx = E.x - (ev.x + (ev.w || 1) / 2) * T, dy = E.y - (ev.y + (ev.h || 1)) * T;
+      if (!visto && Math.abs(dx) < 48 && Math.abs(dy) < 56) {
+        ctx.globalAlpha = 1; ctx.font = "bold 9px 'Open Sans', sans-serif"; ctx.textAlign = "center";
+        var txt = "Z · Quedarte mirando", w = ctx.measureText(txt).width + 10;
+        ctx.fillStyle = "rgba(11,15,26,.8)"; ctx.fillRect(cx - w / 2, cy - 30, w, 14);
+        ctx.fillStyle = "#dfe9ff"; ctx.fillText(txt, cx, cy - 20); ctx.textAlign = "left";
+      }
+      ctx.restore();
+    });
+  }
+
   // Aviso corto arriba a la derecha (p. ej. «Nuevo mensaje»).
   Mu.aviso = function (texto, ms) { E.aviso = { texto: texto, t0: performance.now(), ms: ms || 4000 }; };
 
@@ -448,6 +485,107 @@
     capas.forEach(function (L) { for (var y = 0; y < M.h; y++) for (var x = 0; x < M.w; x++) if (L[y][x]) pieza(g, ts, L[y][x], x, y); });
     return c;
   }
+  /* ---------- Ambiente (capas de luz y sombra encima de los tiles; ?amb=0 lo apaga para comparar) ---------- */
+  Mu.ambiente = !/[?&]amb=0/.test(location.search);
+  // Sombra de contacto: el piso que toca una pared o un mueble se oscurece hacia ese lado. Se hornea una vez por sala.
+  function hornearSombras() {
+    var c = document.createElement("canvas"); c.width = M.w * T; c.height = M.h * T;
+    var g = c.getContext("2d"), x, y, ext = Mu.amb.exterior;
+    function fuera(x, y) { return x < 0 || y < 0 || x >= M.w || y >= M.h; }
+    function pared(x, y) { return fuera(x, y) || !!SOLIDOS[M.suelo[y][x]]; }                 // muros, rejas: capa de suelo
+    function mueble(x, y) { return !fuera(x, y) && !SOLIDOS[M.suelo[y][x]] && !!SOLIDOS[M.deco[y][x]]; }
+    function banda(x0, y0, w, h, dx, dy, a) {
+      var gr = g.createLinearGradient(x0, y0, x0 + dx, y0 + dy);
+      gr.addColorStop(0, "rgba(10,8,20," + a + ")"); gr.addColorStop(1, "rgba(10,8,20,0)");
+      g.fillStyle = gr; g.fillRect(x0, y0, w, h);
+    }
+    for (y = 0; y < M.h; y++) for (x = 0; x < M.w; x++) {
+      var px = x * T, py = y * T;
+      if (mueble(x, y) && !solido(x, y + 1)) {             // mueble o árbol: sombra suave pegada a su base
+        g.fillStyle = "rgba(10,8,20," + (ext ? 0.26 : 0.22) + ")";
+        g.beginPath(); g.ellipse(px + T / 2, py + T - 1, T * 0.5, 6, 0, 0, 6.3); g.fill();
+      }
+      if (solido(x, y)) continue;
+      if (pared(x, y - 1)) banda(px, py, T, 14, 0, 14, ext ? 0.22 : 0.34);   // el piso que toca la pared de arriba
+      if (pared(x - 1, y) && !ext) banda(px, py, 8, T, 8, 0, 0.18);
+      if (pared(x + 1, y) && !ext) banda(px + T - 6, py, 6, T, -6, 0, 0.12);
+    }
+    return c;
+  }
+  // Ventanas de la sala agrupadas en tramos horizontales [x0, x1, y] (la fila de abajo de cada ventana).
+  function ventanasDeSala() {
+    var r = [], tramos = [];
+    [M.suelo, M.deco].forEach(function (L) { L.forEach(function (f, y) { f.forEach(function (i, x) { if (VENT[i]) r.push([x, y]); }); }); });
+    r = r.filter(function (v) { return !r.some(function (w) { return w[0] === v[0] && w[1] === v[1] + 1; }); }).sort(function (a, b) { return a[1] - b[1] || a[0] - b[0]; });
+    r.forEach(function (v) { var u = tramos[tramos.length - 1]; if (u && u[2] === v[1] && u[1] === v[0] - 1) u[1] = v[0]; else tramos.push([v[0], v[0], v[1]]); });
+    return tramos;
+  }
+  function ruido1(n) { var s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); }
+  // Debajo de los personajes: sombras de contacto, luz que entra por las ventanas y su polvo.
+  function ambienteFondo(ctx, cam) {
+    if (!Mu.ambiente) return;
+    if (!M._ao) M._ao = hornearSombras();
+    pintarImagen(ctx, M._ao, cam);
+    var a = Mu.amb, t = Motor.reducirMovimiento ? 0 : J.t;
+    if (a.exterior) return;
+    if (!M._vent) M._vent = ventanasDeSala();
+    var noche = a.hora === "noche", gris = a.clima !== "soleado" ? 0.45 : 1;
+    var col = noche ? "150,170,255" : a.hora === "tarde" ? "255,170,90" : "255,226,160";
+    var fuerza = (noche ? 0.07 : a.hora === "tarde" ? 0.16 : 0.13) * gris, sesgo = a.hora === "manana" ? 0.7 : a.hora === "tarde" ? -0.9 : 0.2;
+    ctx.save(); ctx.globalCompositeOperation = "lighter";
+    M._vent.forEach(function (v, k) {
+      var y0 = v[2] + 1; while (y0 < M.h && solido(v[0], y0)) y0++;
+      if (y0 >= M.h) return;
+      var largo = 3.2, x0 = v[0] * T - cam.x, w = (v[1] - v[0] + 1) * T, top = y0 * T - cam.y, bot = top + largo * T, d = sesgo * largo * T;
+      var gr = ctx.createLinearGradient(0, top, 0, bot);
+      gr.addColorStop(0, "rgba(" + col + "," + fuerza + ")"); gr.addColorStop(1, "rgba(" + col + ",0)");
+      ctx.fillStyle = gr; ctx.beginPath();
+      ctx.moveTo(x0 + 4, top); ctx.lineTo(x0 + w - 4, top); ctx.lineTo(x0 + w - 4 + d, bot); ctx.lineTo(x0 + 4 + d, bot); ctx.closePath(); ctx.fill();
+      if (!noche && gris === 1) {                          // polvo flotando dentro de la luz
+        ctx.fillStyle = "rgba(255,240,210,.6)";
+        for (var i = 0; i < 4 + 3 * (v[1] - v[0] + 1); i++) {
+          var f = ((t / (5200 + i * 700)) + ruido1(k * 13 + i)) % 1, yy = top + f * largo * T, xx = x0 + 6 + ruido1(i * 7 + k) * (w - 12) + d * f + Math.sin(t / 900 + i) * 3;
+          ctx.globalAlpha = Math.sin(f * Math.PI) * 0.8; ctx.fillRect(Math.round(xx), Math.round(yy), 1, 1);
+        }
+        ctx.globalAlpha = 1;
+      }
+    });
+    ctx.restore();
+  }
+  function sombraPie(ctx, x, y, w) {
+    if (!Mu.ambiente) return;
+    ctx.fillStyle = "rgba(10,8,20,.34)"; ctx.beginPath(); ctx.ellipse(Math.round(x), Math.round(y), w || 11, 4.5, 0, 0, 6.3); ctx.fill();
+  }
+  // Encima de todo (en el mundo): sombras de nubes, hojas que vuelan de día y luciérnagas de noche, afuera.
+  function ambienteFrente(ctx, cam) {
+    if (!Mu.ambiente || !Mu.amb.exterior || Motor.reducirMovimiento) return;
+    var a = Mu.amb, t = J.t, i;
+    if (a.hora !== "noche" && a.clima === "soleado") {
+      ctx.fillStyle = "rgba(20,20,50,.08)";
+      for (i = 0; i < 3; i++) {
+        var cx = ((t * 0.012 + i * 420) % (PW + 600)) - 300 - cam.x, cy = 60 + ruido1(i + 3) * Math.max(60, PH - 120) - cam.y;
+        ctx.beginPath(); ctx.ellipse(cx, cy, 150, 60, 0, 0, 6.3); ctx.ellipse(cx + 90, cy + 20, 110, 50, 0, 0, 6.3); ctx.fill();
+      }
+    }
+    if (a.hora !== "noche" && a.clima !== "lluvia") {
+      for (i = 0; i < 9; i++) {
+        var p = ((t / (9000 + i * 900)) + ruido1(i)) % 1, lx = p * (VW + 80) - 40 + Math.sin(t / 700 + i) * 10, ly = ruido1(i * 3) * VH * 0.9 + p * 60 + Math.sin(t / 500 + i * 2) * 6;
+        ctx.fillStyle = ["#6f9a3c", "#d98a3a", "#a8c25a"][i % 3]; ctx.globalAlpha = 0.85;
+        ctx.fillRect(Math.round(lx), Math.round(ly), 2, 2); ctx.fillRect(Math.round(lx) + 1, Math.round(ly) - 1, 1, 1);
+      }
+      ctx.globalAlpha = 1;
+    }
+    if (a.hora === "noche" && a.clima !== "lluvia") {
+      ctx.save(); ctx.globalCompositeOperation = "lighter";
+      for (i = 0; i < 10; i++) {
+        var fx = ruido1(i * 5) * VW + Math.sin(t / 1800 + i) * 24, fy = ruido1(i * 9) * VH + Math.cos(t / 1500 + i * 3) * 18, br = 0.5 + 0.5 * Math.sin(t / 400 + i * 1.7);
+        var g = ctx.createRadialGradient(fx, fy, 0, fx, fy, 7); g.addColorStop(0, "rgba(230,255,140," + (0.7 * br).toFixed(2) + ")"); g.addColorStop(1, "rgba(230,255,140,0)");
+        ctx.fillStyle = g; ctx.fillRect(fx - 7, fy - 7, 14, 14);
+      }
+      ctx.restore();
+    }
+  }
+
   // La sala de tiles se dibuja una vez a un lienzo (con los giros) y luego solo se recorta: así la cámara es barata.
   function hornear(ts) {
     if (M._h && M._h.ts === ts) return M._h;
@@ -500,9 +638,15 @@
     ctx.save(); ctx.imageSmoothingEnabled = false; ctx.scale(cam.z, cam.z);
     if (pintada) pintarImagen(ctx, im.fondo, cam); else pintarImagen(ctx, hor.base, cam);
     if (im) pintarImagen(ctx, im.detalle, cam);       // detalles pintados a mano encima de los tiles (debajo del personaje)
+    ambienteFondo(ctx, cam);
 
-    var ents = npcsAqui().map(function (n) { return { y: (n.y + 1) * T, dibujar: function () { dibujarNpc(ctx, n, cam); } }; });
+    var ents = npcsAqui().map(function (n) { return { y: (n.y + 1) * T, dibujar: function () {
+      if (n.tipo === "grupo") [-10, 14, 38].forEach(function (dx, k) { sombraPie(ctx, n.x * T + 16 + dx - cam.x, (n.y + 1) * T - 3 + [0, 6, 0][k] - cam.y, 9); });
+      else sombraPie(ctx, n.x * T + 16 - cam.x, (n.y + 1) * T - 3 - cam.y);
+      dibujarNpc(ctx, n, cam);
+    } }; });
     ents.push({ y: E.y, dibujar: function () {
+      sombraPie(ctx, E.x - cam.x, E.y - 3 - cam.y);
       var q = cuadroWalk(mc, E.dir, E.mov, E.t / (130 / Mu.velocidad()));
       var dx = Math.round(E.x - 16 - cam.x), dy = Math.round(E.y - 46 - cam.y);
       if (q.flip) { ctx.save(); ctx.translate(dx + 32, dy); ctx.scale(-1, 1); ctx.drawImage(mc, q.c * 32, q.f * 48, 32, 48, 0, 0, 32, 48); ctx.restore(); }
@@ -540,6 +684,8 @@
       }
     }
 
+    ambienteFrente(ctx, cam);
+    lugaresContemplar(ctx, cam);
     if (Mu.encima) Mu.encima(ctx, cam);
     ctx.restore();
 
@@ -567,7 +713,9 @@
     if (!fuerza || !M || !a.exterior) return;
     if (!M._farolas) {
       M._farolas = [];
-      M.deco.forEach(function (f, y) { f.forEach(function (i, x) { if (i === 23) M._farolas.push([x, y]); }); });
+      // la cabeza de la farola (24) puede estar en cualquier capa; si no hay cabeza, se usa la base (23)
+      [M.suelo, M.deco, M.sobre].forEach(function (L) { L.forEach(function (f, y) { f.forEach(function (i, x) { if (i === 24) M._farolas.push([x, y + 1]); }); }); });
+      if (!M._farolas.length) M.deco.forEach(function (f, y) { f.forEach(function (i, x) { if (i === 23) M._farolas.push([x, y]); }); });
     }
     var t = Motor.reducirMovimiento ? 0 : J.t / 1000, z = cam.z;
     ctx.save(); ctx.globalCompositeOperation = "lighter";

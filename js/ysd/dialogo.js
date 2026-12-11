@@ -151,7 +151,7 @@
   /* ---------- Menús del panel ---------- */
   // opciones: [{t, f (se ejecuta al elegir), off (texto si no se puede), nota}]; cfg: {titulo, html, cancelar}
   D.menu = function (cfg, opciones) {
-    P = { op: opciones, cancelar: cfg.cancelar };
+    P = { op: opciones, cancelar: cfg.cancelar, titulo: cfg.titulo };
     Mu.bloq++;
     var h = (cfg.html || "") + '<div class="d-ops" role="group" aria-label="' + esc(cfg.titulo || "Opciones") + '">' +
       opciones.map(function (o, k) {
@@ -190,6 +190,7 @@
     else if (acc === "aviso" && P) { var cb = P.aviso; cerrarMenu(); if (cb) cb(); }
   }
 
+  var CEL = { "Celular": 1, "Mensajes": 1, "Mensaje": 1, "Responder": 1 };
   function tecla(ev) {
     var z = ev.key === "z" || ev.key === "Z";
     if (R) {
@@ -200,6 +201,9 @@
       return;
     }
     if (P) {
+      var k = (ev.key || "").toLowerCase();
+      // C cierra el celular (desde cualquiera de sus pantallas) y M el menú de pausa
+      if (k === "c" && CEL[P.titulo] || k === "m" && P.titulo === "Menú") { ev.preventDefault(); cerrarMenu(); if (Y.Flujo) Y.Flujo.recordar(); return; }
       if (ev.key === "Escape" && P.cancelar) { ev.preventDefault(); var c = P.cancelar; cerrarMenu(); c(); return; }
       if (P.op && /^[1-9]$/.test(ev.key)) {
         var o = P.op[+ev.key - 1]; if (o && !o.off) { ev.preventDefault(); cerrarMenu(); o.f(); }

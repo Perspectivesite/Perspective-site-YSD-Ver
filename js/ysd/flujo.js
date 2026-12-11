@@ -208,7 +208,7 @@
     if (q.paso !== 2 || q.fase !== "acto1" || Mu.lugar() === "escuela") return;
     var eleccion = q.hist[1];
     if (eleccion === "disimula") {
-      Mu.ponerNpc({ id: "iker_sigue", mapa: Mu.E.mapa, x: (Mu.E.x - 16) / 32, y: Mu.E.y / 32 - 1, sprite: "iker", tipo: "walk", quien: "Iker", col: false,
+      Mu.ponerNpc({ id: "iker_sigue", mapa: "camino", anc: "iker", sprite: "iker", tipo: "walk", quien: "Iker", col: false,
         texto: ["Iker camina a tu lado. Te cuenta de un video que vio anoche.", "Tú asientes en las partes que toca."] });
       Mu.seguir("iker_sigue");
     } else extra("iker_queda", "camino", "iker", { sprite: "iker", tipo: "walk", quien: "Iker", texto: eleccion === "evita" ? ["Iker sigue ahí, con la mano a medio bajar."] : ["Iker se quedó atrás, viendo su celular."] });
@@ -268,6 +268,8 @@
     clase: ["Te sientas en tu lugar. Empieza la clase.", { 1: "Te sientas cerca de la puerta. Por si acaso.", 2: "Anotas todo, incluso lo que no hace falta.", 3: "Alguien comenta algo y lo remataste con un chiste. Risas. Eso sí sale fácil.", 4: "La clase pasa. Escuchas la mitad." }],
     volver: ["Llegas a casa.", { 1: "Cierras la puerta y por fin no hay que explicar nada.", 2: "Dejas la mochila. Mañana, otra lista.", 3: "Ya nadie te mira. La sonrisa se afloja.", 4: "El día se sintió más largo de lo que fue." }]
   };
+  // Pendientes que te devuelven una barrita: comer siempre, y el que «sale bien» en cada ruta (en la de chistes, la clase donde todos se ríen).
+  var RECARGA = { desayuno: { 1: 1, 2: 1, 3: 1, 4: 1 }, volver: { 1: 1 }, mochila: { 2: 1 }, clase: { 3: 1 }, entrada: { 4: 1 } };
   function tareaHecha(q, id) {
     var h = q.hoy; h.tareas = h.tareas || {};
     if (id === "hablar") return Object.keys(h.hablado).length + Object.keys(h.ayudado).length > 0;
@@ -288,10 +290,13 @@
     var q = s(); if (!q.hoy || q.hoy.tareas[t.id]) return;
     q.hoy.tareas[t.id] = 1; Mu.quitarZona("tarea");
     var tx = TXT_TAREA[t.id], lineas = [tx[0], tx[1][q.ruta]].filter(Boolean), tmp = "_t" + Date.now();
+    var gana = RECARGA[t.id] && RECARGA[t.id][q.ruta] && q.estamina < NUM.estMax ? RECARGA[t.id][q.ruta] : 0;
+    if (gana) lineas.push("(+" + gana + " de energía)");
     D.nodos[tmp] = lineas.map(function (x) { return { t: "n", x: x }; });
     Au.sfx("pausa");
     D.correr(tmp, function () {
       delete D.nodos[tmp];
+      if (gana) { q.estamina = clamp(q.estamina + gana, 0, NUM.estMax); Au.sfx("bateria_sube"); F.refrescar(); }
       if (t.id === "volver") q.bloque = Math.max(q.bloque, 6);       // al llegar a casa ya es de noche (el tick de abajo la deja en 7)
       F.tick(1);
       if (q.fase === "acto2" && !F.terminando) { F.montar(); F.guardarAuto(); F.recordar(); }
@@ -324,8 +329,7 @@
         alFinBeat(res);
       });
     }
-    if (b.id === "m2" && Y.Mini) Y.Mini.jugar(q.ruta, function (ok) { if (!ok) F.cambiarCarga(1); correr(); });
-    else correr();
+    correr();      // (los minijuegos de ruta se quitaron: distraían del objetivo; el código sigue en extras.js, Y.Mini)
   };
 
   function alFinBeat(res) {
@@ -380,7 +384,9 @@
       D.correr("r" + q.ruta + "_d" + d, function () {
         Mu.fundido(false, 700, function () {
           Mu.bloq--;
-          if (Y.Celular) Y.Celular.entregar();
+          var dur = F.dormido; F.dormido = 0;
+          if (dur) { Au.sfx("bateria_sube"); if (Mu.aviso) Mu.aviso("Dormiste: +" + dur + " de energía", 3300); }
+          if (Y.Celular) setTimeout(function () { Y.Celular.entregar(); }, dur ? 3500 : 0);
           F.recordar();
         });
       });
@@ -442,8 +448,11 @@
           if (q.carga >= NUM.cargaMax) return F.cierre();
           if (q.dia >= 3) return F.evaluarFinal();
           var rec = q.hoy.rec;
-          var gana = rec ? 0 : (q.carga >= NUM.cargaCansado ? NUM.recuperaCansado : NUM.recupera);
+          // dormir siempre recarga algo (aunque hoy hubo recaída: 1)
+          var gana = rec ? 1 : (q.carga >= NUM.cargaCansado ? NUM.recuperaCansado : NUM.recupera);
+          var antes = q.estamina;
           q.estamina = clamp(q.estamina + gana, 0, NUM.estMax);
+          F.dormido = q.estamina - antes;
           if (!rec) q.carga = clamp(q.carga - 1, 0, NUM.cargaMax);
           if (Y.Celular) Y.Celular.cerrarDia();
           F.iniciarDia(q.dia + 1);
@@ -657,7 +666,7 @@
   F.ctxMusica = function (escena) {
     var q = s();
     return { acto: q.fase === "acto2" ? 2 : 1, ruta: q.ruta || 0, camino: tonoRuta(q), tono: q.hoy ? F.tonoDelDia() : null, hora: F.hora(), clima: Y.clima(),
-      mapa: Mu.E.mapa, escena: escena || "", bloque: q.bloque || 0, dia: q.dia || 0, estamina: q.estamina, recaidas: q.recaidas || 0, apoyo: q.apoyo || 0 };
+      mapa: Mu.E.mapa, lugar: Mu.lugar(), escena: escena || "", bloque: q.bloque || 0, dia: q.dia || 0, estamina: q.estamina, recaidas: q.recaidas || 0, apoyo: q.apoyo || 0 };
   };
   F.elegirMusica = function (tipo, escena) {
     var l = (Y.MUSICA && Y.MUSICA[tipo]) || [], c = F.ctxMusica(escena);
@@ -725,7 +734,7 @@
   F.subirAlCamion = function (P) {
     var q = s(), tono = F.tonoDelDia();
     q.hoy.salida = 1; Mu.bloq++;
-    if (P.e > 0) { q.estamina = clamp(q.estamina + P.e, 0, NUM.estMax); F.refrescar(); Au.sfx("acierto"); }
+    if (P.e > 0) { q.estamina = clamp(q.estamina + P.e, 0, NUM.estMax); F.refrescar(); Au.sfx("bateria_sube"); }
     function cerrar() {
       Mu.fundido(false, 500, function () {
         Mu.bloq--;
@@ -747,7 +756,7 @@
   F.recuperar = function (n, despues) {
     var q = s();
     q.estamina = clamp(q.estamina + n, 0, NUM.estMax); F.refrescar();
-    Au.sfx("acierto");
+    Au.sfx("bateria_sube");
     if (despues) despues();
     // el texto cierra y entonces pasa el tiempo
     var prev = D.alCerrar;
@@ -768,7 +777,7 @@
         var texto = "Respiras un rato.";
         if (rec) {
           var ok = rec.apoyo ? q.apoyo >= rec.apoyo : true;
-          if (ok) { q.estamina = clamp(q.estamina + rec.e, 0, NUM.estMax); }
+          if (ok) { q.estamina = clamp(q.estamina + rec.e, 0, NUM.estMax); Au.sfx("bateria_sube"); }
           if (rec.c) q.carga = clamp(q.carga + rec.c, 0, NUM.cargaMax);
           if (!ok) texto = "El cielo está gris y no te mueve nada. Pero lo miraste, y cuenta.";
         }

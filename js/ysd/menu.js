@@ -7,7 +7,7 @@
   if (!area || !window.Motor || !window.YSD_DATOS) return;
   var UI = Y.UI = {};
   var W = 640, H = 360;
-  var PISTA = "Flechas o WASD para caminar. Shift para correr. Z, Enter o espacio para hablar o mirar. M o Esc: menú. C: celular.";
+  var PISTA = "Flechas o WASD para caminar. X para correr. Z, Enter o espacio para hablar o mirar. M o Esc: menú. C: celular.";
 
   // Línea de ayuda. Confirma el número en el sitio oficial antes de publicar.
   Y.AYUDA = { linea: "Línea de la Vida", tel: "800 911 2000", telHref: "8009112000", emergencias: "911" };
@@ -34,7 +34,7 @@
   /* ---------- Utilidades ---------- */
   var toastT = 0;
   UI.toast = function (t) { toastEl.textContent = t; toastEl.classList.add("v"); clearTimeout(toastT); toastT = setTimeout(function () { toastEl.classList.remove("v"); }, 3800); };
-  Est.alLogro = function (l) { UI.toast("Logro: " + (l.oculto ? "¡descubriste uno oculto!" : l.nom)); };
+  Est.alLogro = function (l) { if (Y.Audio) Y.Audio.sfx("logro"); UI.toast("Logro: " + (l.oculto ? "¡descubriste uno oculto!" : l.nom)); };
 
   function aplicarCfg() {
     var c = Est.cfg;

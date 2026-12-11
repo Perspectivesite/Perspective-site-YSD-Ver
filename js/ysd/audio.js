@@ -134,7 +134,10 @@
   A.actual = function () { return actual ? actual.nombre : null; };
   A.desentonada = function (on) {
     asegurar();
-    if (!on) { if (desent && pistas["~" + desent.nombre] === desent) delete pistas["~" + desent.nombre]; desent = null; refrescar(); return; }
+    // al apagarla se queda en la lista con volumen 0 y paso() la pausa y la borra cuando termina de bajar
+    // (antes se borraba de la lista sin pausarla y seguía sonando encima de todo: la «música sobrepuesta»)
+    if (!on) { desent = null; refrescar(); return; }
+    if (!Y.MUSICA || !Y.MUSICA.desentonada) return;      // efecto de la ruta 3 apagado por defecto (se oía como un error)
     if (!actual || desent) return;
     var p = crear(actual.nombre, 0.93);
     pistas["~" + actual.nombre] = p; desent = p;
@@ -191,6 +194,7 @@
     if (!S.sfxOn || !S.ctx) { return; }
     switch (n) {
       case "alarma": for (var i = 0; i < 6; i++) S.tono(i % 2 ? 880 : 740, 0.12, "square", 0.12, i * 0.2); break;
+      case "logro": S.tono(659, 0.1, "triangle", 0.25, 0); S.tono(784, 0.1, "triangle", 0.25, 0.1); S.tono(1047, 0.32, "triangle", 0.25, 0.2); S.tono(1568, 0.25, "sine", 0.12, 0.3); break;
       case "notificacion": S.tono(988, 0.09, "sine", 0.3, 0); S.tono(1319, 0.18, "sine", 0.3, 0.1); S.tono(988, 0.09, "sine", 0.25, 0.55); S.tono(1319, 0.18, "sine", 0.25, 0.65); break;
       case "mensaje": S.tono(880, 0.08, "triangle", 0.18, 0); S.tono(1175, 0.12, "triangle", 0.18, 0.09); break;
       case "timbre": S.tono(660, 0.35, "sine", 0.2, 0); S.tono(523, 0.5, "sine", 0.2, 0.35); break;
