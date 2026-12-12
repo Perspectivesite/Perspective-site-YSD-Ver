@@ -152,6 +152,51 @@ def puerta_salon(txt, doble=False):
     return contorno(im)
 
 
+HOJA_TILES = Image.open(os.path.join(RAIZ, "assets", "ysd", "ysd_tiles.png")).convert("RGBA")
+
+
+def tile(i):
+    return HOJA_TILES.crop(((i % 8) * T, (i // 8) * T, (i % 8) * T + T, (i // 8) * T + T))
+
+
+# Lo que se ve del otro lado de una puerta abierta: (fondo, piso)
+DENTRO = {"patio": ((214, 222, 206), (168, 146, 112)), "pasillo": ((62, 58, 72), (204, 194, 168)),
+          "salon": ((56, 52, 66), (196, 186, 160)), "oficina": ((58, 54, 68), (186, 176, 152)), "banos": ((60, 70, 84), (196, 220, 232))}
+
+
+def puerta_escuela_abierta(dentro="pasillo"):
+    """Puerta doble de la escuela, ABIERTA (64x32, va encima de los dos tiles 52 de la pared de abajo).
+    Marco metálico, las dos hojas de madera abiertas hacia dentro y lo que hay del otro lado. Se pisa para cambiar de sala."""
+    fondo, piso = DENTRO[dentro]
+    im = Image.new("RGBA", (2 * T, T), (0, 0, 0, 0))
+    im.alpha_composite(tile(30), (0, 0)); im.alpha_composite(tile(30), (T, 0))      # la misma pared de la escuela alrededor
+    d = ImageDraw.Draw(im)
+    R(d, 3, 0, 60, 31, OUT)
+    R(d, 4, 1, 59, 31, (96, 104, 118))                       # marco
+    R(d, 4, 1, 59, 2, (134, 142, 154)); R(d, 4, 1, 5, 31, (134, 142, 154)); R(d, 58, 3, 59, 31, (70, 76, 88))
+    R(d, 7, 4, 56, 31, OUT)
+    R(d, 8, 4, 55, 20, fondo)                                # el otro lado
+    R(d, 8, 21, 55, 31, piso)
+    R(d, 8, 21, 55, 21, osc(piso, 0.8))
+    R(d, 8, 4, 55, 5, osc(fondo, 0.7))
+    for x0, x1, filo in ((8, 13, 13), (50, 55, 50)):        # hojas abiertas, de canto
+        R(d, x0, 4, x1, 29, (132, 88, 56))
+        R(d, filo, 4, filo, 29, (100, 66, 42))
+        R(d, x0 + 1, 8, x1 - 1, 14, (120, 160, 190))         # su ventanita
+        R(d, x0 + 1, 8, x0 + 2, 10, (190, 220, 240))
+        R(d, x0, 28, x1, 29, (84, 56, 36))
+    R(d, 8, 30, 55, 31, (150, 150, 158))                     # umbral
+    return im
+
+
+def puertas_abiertas(S, dentro):
+    """Pinta la puerta de escuela encima de cada par de tiles 52 de la sala (de izquierda a derecha, uno por cada «dentro»)."""
+    pares = [(x, y) for y in range(S.M["h"]) for x in range(S.M["w"] - 1) if S.M["suelo"][y][x] == 52 and S.M["suelo"][y][x + 1] == 52]
+    assert len(pares) == len(dentro), (S.id, pares)
+    for (x, y), que in zip(pares, dentro):
+        S.poner(puerta_escuela_abierta(que), x * T, y * T)
+
+
 def cartel_feria():
     im, d = lienzo(26, 22)
     R(d, 0, 0, 25, 21, (240, 240, 236))
@@ -344,6 +389,32 @@ def aro(espejo=False):
     return contorno(im)
 
 
+def asta():
+    """Asta bandera de la plaza cívica: base de concreto, poste alto y la bandera (tricolor sencilla)."""
+    im, d = lienzo(40, 104)
+    R(d, 6, 92, 33, 103, (176, 172, 164)); R(d, 6, 92, 33, 94, (206, 202, 194)); R(d, 30, 95, 33, 103, (140, 136, 128))
+    R(d, 18, 2, 20, 91, (186, 190, 198)); R(d, 20, 2, 20, 91, (130, 134, 142))
+    R(d, 17, 0, 21, 2, (214, 186, 80))
+    for i, c in enumerate(((0, 122, 70), (244, 244, 240), (196, 34, 44))):     # verde, blanco, rojo
+        R(d, 21 + i * 6, 4, 26 + i * 6, 18, c)
+    R(d, 28, 9, 30, 12, (150, 110, 60))
+    R(d, 21, 18, 38, 18, (0, 0, 0, 40))
+    return contorno(im)
+
+
+def jardinera(ancho=3):
+    """Jardinera de concreto con arbustitos, de ancho tiles."""
+    w = ancho * T
+    im, d = lienzo(w, 30)
+    R(d, 0, 14, w - 1, 29, (170, 160, 148)); R(d, 0, 14, w - 1, 16, (196, 188, 176)); R(d, 0, 27, w - 1, 29, (130, 122, 112))
+    R(d, 2, 17, w - 3, 19, (92, 70, 50))
+    for k, x in enumerate(range(6, w - 4, 11)):
+        c = (62, 132, 70) if k % 2 == 0 else (80, 150, 76)
+        d.ellipse([x - 6, 4 + (k % 2) * 3, x + 6, 19], fill=c + (255,))
+        d.ellipse([x - 3, 6 + (k % 2) * 3, x + 1, 10 + (k % 2) * 3], fill=cla(c, 0.3) + (255,))
+    return contorno(im)
+
+
 def cooperativa():
     w, h = 96, 72
     im, d = lienzo(w, h)
@@ -429,12 +500,12 @@ def coladera():
 
 
 # ------------------------------------------------------------------ fachadas
-def fachada_casa():
-    """Casa de un piso, vista de frente: azotea con tinaco y tanque de gas, muro color terracota, dos ventanas con herrería,
-    puerta de madera (en el tile de la puerta, x=5), medidor de luz y número. Ocupa los tiles x 1..10, filas 0..2."""
+def fachada_casa(muro=(212, 138, 98), puerta=(140, 92, 58), numero="27", cortina=(220, 200, 140)):
+    """Casa de un piso, vista de frente: azotea con tinaco y tanque de gas, muro (terracota la tuya), dos ventanas con herrería,
+    puerta (en el tile 4 de la imagen), medidor de luz y número. Mide 10 tiles x 3 filas. Las vecinas cambian colores y número."""
     w, h = 10 * T, 3 * T
     im, d = lienzo(w, h)
-    muro, muro_s, muro_l = (212, 138, 98), (176, 108, 74), (232, 168, 128)
+    muro_s = tuple(max(0, int(c * 0.83)) for c in muro); muro_l = tuple(min(255, int(c * 1.1) + 8) for c in muro)
     R(d, 0, 18, w - 1, h - 1, muro)
     for y in range(24, h - 6, 6):                       # aplanado con textura muy leve
         for x in range((y // 6) % 2 * 9, w, 18):
@@ -460,7 +531,7 @@ def fachada_casa():
     for x0, ancho in ((24, 56), (186, 72)):
         R(d, x0 - 3, 30, x0 + ancho + 2, 72, muro_l)    # marco
         R(d, x0, 33, x0 + ancho - 1, 68, (70, 96, 130))
-        R(d, x0, 33, x0 + ancho // 3, 68, (220, 200, 140))   # cortina recogida
+        R(d, x0, 33, x0 + ancho // 3, 68, cortina)   # cortina recogida
         R(d, x0 + ancho // 3, 33, x0 + ancho // 3 + 1, 68, (190, 170, 110))
         for x in range(x0 + 4, x0 + ancho, 7):
             R(d, x, 33, x, 68, (34, 34, 38))
@@ -468,15 +539,15 @@ def fachada_casa():
         R(d, x0 - 4, 69, x0 + ancho + 3, 72, (200, 196, 188))   # alféizar
     # puerta (tile x=5 de la sala = x 4*32 dentro de esta imagen)
     px0 = 4 * T + 4
-    R(d, px0 - 3, 36, px0 + 26, h - 1, (110, 72, 46))
-    R(d, px0, 39, px0 + 23, h - 1, (140, 92, 58))
+    R(d, px0 - 3, 36, px0 + 26, h - 1, tuple(int(c * 0.78) for c in puerta))
+    R(d, px0, 39, px0 + 23, h - 1, puerta)
     for y in (46, 62, 78):
-        R(d, px0 + 3, y, px0 + 20, y + 10, (124, 82, 52))
+        R(d, px0 + 3, y, px0 + 20, y + 10, tuple(int(c * 0.88) for c in puerta))
     R(d, px0 + 19, 64, px0 + 20, 66, (230, 200, 90))
     R(d, px0 + 6, 28, px0 + 17, 33, (250, 236, 170))     # foco
     # número y medidor de luz
     R(d, px0 + 34, 40, px0 + 47, 48, (240, 240, 236))
-    texto(d, px0 + 35, 42, "27", (40, 60, 120))
+    texto(d, px0 + 35, 42, numero, (40, 60, 120))
     R(d, px0 + 34, 56, px0 + 45, 70, (176, 180, 186))
     R(d, px0 + 36, 58, px0 + 43, 62, (230, 236, 240))
     d.line([(px0 + 40, 56), (px0 + 40, 18)], fill=(30, 30, 34, 255))
@@ -520,6 +591,32 @@ def fachada_escuela():
     R(d, gx1 - 9, 70, gx1, h - 1, (40, 120, 70))
     for x in (gx0 + 3, gx0 + 6, gx1 - 6, gx1 - 3):
         R(d, x, 70, x, h - 1, (26, 84, 46))
+    return im
+
+
+def escaleras():
+    """Escaleras al segundo piso vistas de frente (3 tiles x 2 filas), con barandal y la cadena de «Solo turno vespertino»."""
+    w, h = 3 * T, 2 * T
+    im, d = lienzo(w, h)
+    for k in range(8):                                   # escalones: de abajo (claros) a arriba (oscuros)
+        y0 = h - 6 - k * 7
+        c = 196 - k * 14
+        R(d, 6, y0 - 6, w - 7, y0, (c, c - 4, c - 12))
+        R(d, 6, y0, w - 7, y0, (c - 40, c - 44, c - 52))
+    R(d, 2, 4, 5, h - 1, (90, 96, 110)); R(d, w - 6, 4, w - 3, h - 1, (90, 96, 110))   # barandales
+    R(d, 2, 4, w - 3, 6, (120, 126, 140))
+    for x in range(8, w - 8, 6):                          # cadena
+        d.ellipse([x, 34, x + 6, 38], outline=(200, 170, 60, 255))
+    R(d, w // 2 - 16, 40, w // 2 + 16, 50, (240, 236, 220))
+    texto(d, w // 2 - 14, 42, "SOLO TV", (180, 40, 40))
+    return contorno(im)
+
+
+def cruce_peatonal(ancho, alto):
+    """Franjas blancas de un paso de cebra (para pintar sobre el asfalto)."""
+    im, d = lienzo(ancho, alto)
+    for y in range(4, alto - 4, 12):
+        R(d, 4, y, ancho - 5, y + 6, (236, 236, 228, 215))
     return im
 
 
@@ -591,25 +688,47 @@ def pared_libre(M, y, xs):
 
 def decorar():
     hechas = []
-    # --- pasillo de la escuela
+    # --- vestíbulo: periódico mural, carteles, reloj, extintor, letreros de prefectura y del patio
     S = Sala("escuela_pasillo")
+    puertas_abiertas(S, ["patio"])
     S.poner(papel_picado(S.w), 0, 2, encima=True)
-    S.poner(tablero(), 4, 34)
+    S.poner(tablero(), 3 * T + 4, 34)
     S.poner(reloj(), 8 * T + 9, 36)
     S.poner(extintor(), 5 * T + 11, 40)
-    S.poner(cartel_ayuda(), 4 * T + 3, 36)
-    S.poner(letrero_flecha("PATIO", ">"), 16 * T + 1, 40)
+    S.poner(cartel_ayuda(), 2 * T + 3, 36)
+    S.poner(letrero_flecha("PATIO", "^"), 6 * T + 8, 20)
+    S.poner(letrero("PREFECTURA", (150, 60, 60)), 12 * T - 4, 44)
     S.guardar(); hechas.append(S.id)
 
-    # --- ala de salones: puertas cerradas con su letrero, la puerta de los baños, cartel y papel picado
+    # --- pasillo de oficinas: orientación, dirección (cerrada) y baños
     S = Sala("escuela_ala")
+    puertas_abiertas(S, ["oficina", "banos"])
     S.poner(papel_picado(S.w), 0, 2, encima=True)
-    S.poner(puerta_salon("DIRECCION", doble=True), 1 * T, 30)
-    S.poner(puerta_salon("1°A"), 8 * T, 30)
-    S.poner(puerta_salon("2°A"), 11 * T, 30)
-    S.poner(letrero("BAÑOS", (40, 110, 170)), 14 * T + 12, 22)
-    S.poner(cartel_feria(), 17 * T + 3, 36)
-    S.poner(reloj(), 13 * T + 9, 38)
+    S.poner(letrero("ORIENTACION", (60, 110, 160)), 3 * T - 6, 22)
+    S.poner(puerta_salon("DIRECCION", doble=True), 7 * T, 30)
+    S.poner(letrero("BAÑOS", (40, 110, 170)), 11 * T + 12, 22)
+    S.poner(cartel_feria(), 14 * T + 3, 36)
+    S.poner(reloj(), 9 * T + 22, 38)
+    S.guardar(); hechas.append(S.id)
+
+    # --- pasillo de salones: 1°A y 2°B cerrados, tu salón abierto, escaleras al fondo
+    S = Sala("escuela_salones")
+    puertas_abiertas(S, ["salon"])
+    S.poner(papel_picado(S.w), 0, 2, encima=True)
+    S.poner(puerta_salon("1°A"), 2 * T, 30)
+    S.poner(puerta_salon("2°B"), 7 * T, 30)
+    S.poner(letrero("3°B", (60, 120, 70)), 13 * T + 20, 22)
+    S.poner(escaleras(), 18 * T, 0, (18 * T, 0, 21 * T - 1, 2 * T - 1))
+    S.poner(reloj(), 5 * T + 9, 38)
+    S.poner(extintor(), 16 * T + 11, 40)
+    S.guardar(); hechas.append(S.id)
+
+    # --- talleres: laboratorio y taller cerrados, la biblioteca por la ventana
+    S = Sala("escuela_talleres")
+    S.poner(puerta_salon("LAB"), 2 * T, 30)
+    S.poner(letrero("BIBLIOTECA", (110, 80, 50)), 6 * T + 6, 22)
+    S.poner(puerta_salon("DIBUJO"), 10 * T, 30)
+    S.poner(cartel_feria(), 12 * T + 18, 36)
     S.guardar(); hechas.append(S.id)
 
     # --- baños: azulejo, espejo y lavabos a la izquierda, cubículos a la derecha
@@ -653,6 +772,7 @@ def decorar():
 
     # --- patio: cancha con líneas, canastas, cooperativa, bebedero y botes
     S = Sala("patio")
+    puertas_abiertas(S, ["pasillo"])
     cancha = [(x, y) for y in range(S.M["h"]) for x in range(S.M["w"]) if S.M["suelo"][y][x] == 42]
     if cancha:
         x0 = min(c[0] for c in cancha) * T; x1 = (max(c[0] for c in cancha) + 1) * T - 1
@@ -671,19 +791,30 @@ def decorar():
         for lado, ax in ((0, x0 - 18), (1, x1 - 12)):       # canastas fuera de cada extremo
             ar = aro()
             S.poner(ar, ax, cy - ar.height + 8, (ax + 10, cy - 6, ax + 20, cy + 8), 10, encima=ar.height - 27)   # tablero y aro encima; el poste, debajo
-    co = cooperativa(); S.poner(co, 12 * T, 10 * T - co.height, (12 * T + 4, 8 * T + 30, 15 * T - 5, 10 * T - 1), 40, encima=26)
-    b = bebedero(); x, y = en_tile(b, 9, 2, dy=-4); S.poner(b, x, y, (9 * T + 2, 2 * T, 9 * T + 29, 2 * T + 24), 12)   # pegado a la malla: nadie pasa por detrás
-    for tx in (1, 18):
-        bo = bote((60, 140, 80)); x, y = en_tile(bo, tx, 4, dy=-4); S.poner(bo, x, y, (tx * T + 7, 4 * T + 10, tx * T + 24, 4 * T + 28), 8)
+    co = cooperativa(); S.poner(co, 18 * T, 14 * T - co.height, (18 * T + 4, 12 * T + 30, 21 * T - 5, 14 * T - 1), 40, encima=26)
+    b = bebedero(); x, y = en_tile(b, 8, 2, dy=-4); S.poner(b, x, y, (8 * T + 2, 2 * T, 8 * T + 29, 2 * T + 24), 12)   # pegado al edificio
+    for tx, ty in ((1, 12), (22, 12), (14, 2)):
+        bo = bote((60, 140, 80)); x, y = en_tile(bo, tx, ty, dy=-4); S.poner(bo, x, y, (tx * T + 7, ty * T + 10, tx * T + 24, ty * T + 28), 8)
+    ab = asta(); x, y = en_tile(ab, 3, 13, dy=-2); S.poner(ab, x, y, (3 * T + 2, 13 * T + 4, 3 * T + 29, 13 * T + 28), 16, encima=14)   # plaza cívica
+    for tx in (6, 15):
+        ja = jardinera(); S.poner(ja, tx * T, 15 * T - ja.height - 2, (tx * T, 15 * T - 18, tx * T + 3 * T - 1, 15 * T - 3), None)
     S.guardar(); hechas.append(S.id)
 
-    # --- afuera de la casa: la fachada es una sola imagen, más el perro, la bici y el tambo
+    # --- tu calle: tu casa al centro y dos vecinas (mismas fachadas con otros colores), perro, bici, tambo, vocho
     S = Sala("casa_afuera")
-    S.poner(fachada_casa(), T, 0)
-    S.libre(5 * T, 2 * T, 5 * T + T - 1, 2 * T + T - 1)       # la puerta se puede pisar (lleva adentro)
-    pe = perro(); x, y = en_tile(pe, 3, 4, dy=-6); S.poner(pe, x, y, (3 * T + 2, 4 * T + 8, 3 * T + 29, 4 * T + 28), 12)
-    bi = bici(); x, y = en_tile(bi, 8, 4, dy=-4); S.poner(bi, x, y, (8 * T, 4 * T + 10, 8 * T + 31, 4 * T + 28), 14)
-    ta = tambo(); x, y = en_tile(ta, 1, 6, dy=-4); S.poner(ta, x, y, (T + 6, 6 * T + 8, T + 25, 6 * T + 28), 9)
+    S.poner(fachada_casa((150, 170, 196), (90, 120, 70), "25", (230, 190, 200)), 1 * T, 0)
+    S.poner(fachada_casa(), 12 * T, 0)
+    S.poner(fachada_casa((214, 196, 120), (120, 60, 50), "29", (190, 220, 200)), 23 * T, 0)
+    for tx in (5, 16, 27):
+        S.libre(tx * T, 2 * T, tx * T + T - 1, 2 * T + T - 1)
+    for tx in (5, 27):                                       # las puertas vecinas no se abren: se pueden ver, no pisar
+        S.dc.rectangle([tx * T, 2 * T, tx * T + T - 1, 2 * T + T - 1], fill=(255, 0, 0, 255))
+    pe = perro(); x, y = en_tile(pe, 14, 4, dy=-6); S.poner(pe, x, y, (14 * T + 2, 4 * T + 8, 14 * T + 29, 4 * T + 28), 12)
+    bi = bici(); x, y = en_tile(bi, 19, 4, dy=-4); S.poner(bi, x, y, (19 * T, 4 * T + 10, 19 * T + 31, 4 * T + 28), 14)
+    ta = tambo(); x, y = en_tile(ta, 2, 7, dy=-4); S.poner(ta, x, y, (2 * T + 6, 7 * T + 8, 2 * T + 25, 7 * T + 28), 9)
+    v = vocho(); S.poner(v, 28 * T + 4, 10 * T - v.height + 2, (28 * T + 6, 9 * T + 4, 31 * T - 6, 10 * T - 2), 40, encima=16)
+    for tx in (9, 21):
+        S.poner(coladera(), tx * T + 8, 8 * T + 2)
     S.guardar(); hechas.append(S.id)
 
     # --- entrada de la escuela: fachada pintada con el portón
@@ -694,12 +825,13 @@ def decorar():
     S.poner(coladera(), 9 * T, 8 * T + 4)
     S.guardar(); hechas.append(S.id)
 
-    # --- calle: vocho estacionado, tambos y coladeras
+    # --- avenida: cruce peatonal donde llega tu calle, vocho estacionado, tambos y coladeras
     S = Sala("camino")
+    S.poner(cruce_peatonal(4 * T, 3 * T), 4 * T, 7 * T)
     v = vocho(); S.poner(v, 28 * T + 4, 10 * T - v.height + 2, (28 * T + 6, 9 * T + 4, 31 * T - 6, 10 * T - 2), 40, encima=16)
     for tx in (10, 33):
         ta = tambo(); x, y = en_tile(ta, tx, 4, dy=-4); S.poner(ta, x, y, (tx * T + 6, 4 * T + 8, tx * T + 25, 4 * T + 28), 9)
-    for tx in (5, 19, 37):
+    for tx in (13, 19, 37):
         S.poner(coladera(), tx * T + 8, 7 * T + 2)
         S.poner(coladera(), tx * T + 20, 9 * T + 22)
     S.guardar(); hechas.append(S.id)

@@ -137,12 +137,14 @@ def destinos(nodo):
 
 def requeridos():
     req = ["aviso", "com_inicio", "rec_bueno"] + ["cal%d" % i for i in range(1, 8)]
+    # Pasado de MC, final verdadero y escenas después de los créditos (comunes a las 4 rutas)
+    req += ["rec_foto", "rec_reloj", "rec_silbido", "rec_funeral", "fin_verdadero", "post_malo", "post_bueno", "post_verdadero"]
     ay = {"1": [("orientadora", ["funciona"]), ("iker", ["medias"]), ("mama", ["bloquea"]), ("grupo", ["bloquea"])],
           "2": [("orientadora", ["funciona"]), ("maestra", ["funciona"]), ("tia", ["medias"]), ("mama", ["bloquea"]), ("papa", ["bloquea"])],
           "3": [("iker", ["bloquea", "funciona"]), ("psicologa", ["funciona"]), ("maestra", ["medias"]), ("grupo", ["bloquea"])],
           "4": [("maestra", ["funciona"]), ("orientadora", ["medias"]), ("grupo", ["bloquea"])]}
     for r in "1234":
-        for s in ("intro", "m1", "m2", "m3", "acto2", "d1", "d2", "d3", "recaida_a", "recaida_d3",
+        for s in ("intro", "m1", "m2", "m3", "acto2", "d1", "d2", "d3", "d4", "d5", "recaida_a", "grieta", "recaida_d3",
                   "fin_falso", "fin_recaida", "fin_bueno", "fin_abierto", "fin_secreto"):
             req.append("r%s_%s" % (r, s))
         for npc, resultados in ay[r]:
@@ -151,6 +153,8 @@ def requeridos():
                 req.append("r%s_ay_%s_%s" % (r, npc, res))
         for ev in ("noche", "ocultar", "comida"):
             req.append("sec_%s_%s" % (ev, r))
+        for n in "123":
+            req.append("sueno_%s_%s" % (n, r))
     return req
 
 
@@ -158,7 +162,7 @@ def mensajes(nodos):
     """Los nodos msg_R_dD_k se convierten en mensajes del celular."""
     res = []
     for id_, nd in sorted(nodos.items()):
-        m = re.match(r"^msg_([1-4])_d([1-3])_[a-z0-9]+$", id_)
+        m = re.match(r"^msg_([1-4])_d([1-5])_[a-z0-9]+$", id_)
         if not m:
             continue
         msg = {"id": id_, "ruta": int(m.group(1)), "dia": int(m.group(2)), "de": "", "texto": "", "inv": False,

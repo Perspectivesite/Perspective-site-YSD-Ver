@@ -8,6 +8,7 @@ Incluye musica con copyright, todos los derechos hacía los autores originales
 - Contiene experiencias virtuales que pueden dar conciencia.
 - El sitio web está hecho para concientizar NO para diagnosticarse
 
-### 1.4.2
+### 1.5.0
 
-- Arreglos a la pantalla completa del menu principal
+- Agrege nuevos escenarios que conectan los lugares principales
+- Minor bug fixes

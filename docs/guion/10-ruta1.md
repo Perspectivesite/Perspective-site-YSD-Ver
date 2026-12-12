@@ -53,7 +53,7 @@ MC: Buenos días.
 ## r1_acto2
 > Pasan los días. Los pasillos, los murmullos, la banca. Todo se repite.
 > Ya te sabes por dónde pasa menos gente y a qué hora hay menos ruido.
-MC(cansado): Tres días más. A ver cómo salen.
+MC(cansado): Cinco días más. A ver cómo salen.
 
 ## r1_d1
 > Suena la alarma. Afuera hay una luz gris.
@@ -247,7 +247,7 @@ MC: Gracias por quedarse.
 - más o menos -> .
 - todo bien -> .
 
-## msg_1_d3_b
+## msg_1_d5_b
 @de Iker
 @msg sigues ahí?
 @ultimo

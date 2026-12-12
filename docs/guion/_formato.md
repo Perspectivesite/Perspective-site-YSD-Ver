@@ -51,11 +51,11 @@ Se escriben `clave:+1`, `clave:-1` (suman o restan) o `clave=0` (fija un valor).
 | `@emote quien tipo` | Globo de emoción sobre la cabeza de `quien` (`mc`, `iker`, `mama`, `papa`, `tia`, `maestra`, `orientadora`, `psicologa`, `grupo`) durante ~1.5 s, sin detener el diálogo. `tipo`: `exclamacion`, `interrogacion`, `enojo`, `gota`, `idea`, `puntos`, `corazon`, `zzz`, `musica`, `brillo`. **Solo en escenas ligeras**: el compilador solo lo acepta en `com_inicio`, `cal*`, `rX_intro` y `rX_dN`; en ayudas, secretos, recaídas, finales y momentos de sostener da error. El juego tampoco lo muestra si la carga es alta o si el jugador lo apagó en Opciones. |
 | `@final tipo` | Cierra la partida con un final: `falso`, `recaida`, `bueno`, `abierto` o `secreto`. |
 
-**Condiciones** (en `?`, `@si` y `@set`): variables `ruta` (1 a 4), `dia` (1 a 3), `estamina`, `carga`, `apoyo`, `recaidas`, `sostenidos`, `clima` (`'soleado'`, `'nublado'`, `'lluvia'`), `nota` (0 o 1). Ejemplo: `?carga>=5`, `@si nota==1 -> r1_fin_bueno_nota`.
+**Condiciones** (en `?`, `@si` y `@set`): variables `ruta` (1 a 4), `dia` (1 a 5), `estamina`, `carga`, `apoyo`, `recaidas`, `sostenidos`, `clima` (`'soleado'`, `'nublado'`, `'lluvia'`), `nota` (0 o 1). Ejemplo: `?carga>=5`, `@si nota==1 -> r1_fin_bueno_nota`.
 
 ## Mensajes del celular
 
-Un nodo `msg_R_dD_x` (R = ruta 1 a 4, D = día 1 a 3, x = letra) es un mensaje. Va en el celular de MC al empezar ese día de ese camino. Ejemplo:
+Un nodo `msg_R_dD_x` (R = ruta 1 a 4, D = día 1 a 5, x = letra) es un mensaje. Va en el celular de MC al empezar ese día de ese camino. Ejemplo:
 
 ```
 ## msg_1_d1_a
@@ -81,16 +81,18 @@ La ruta es 1 = Escuela, 2 = Casa y notas, 3 = Chistes, 4 = Mínimo. Para la ruta
 | `rR_intro` | Justo al decidirse la ruta, tras la calibración. Cambia el tono. Muy corto. |
 | `rR_m1`, `rR_m2`, `rR_m3` | Los 3 momentos de sostenerte del Acto 1. Una opción lleva `{sost:1}`. |
 | `rR_acto2` | Transición breve al Acto 2 («pasan los días»). |
-| `rR_d1`, `rR_d2`, `rR_d3` | Escena corta al despertar cada día del Acto 2. 2 a 5 líneas. |
-| `rR_recaida_a` | La recaída cotidiana de la ruta, en los días 1 o 2. Una opción con `{sost:1}`. |
-| `rR_recaida_d3` | La recaída del día 3. Pequeña y cotidiana. Una opción con `{sost:1}`. |
+| `rR_d1` … `rR_d5` | Escena corta al despertar cada uno de los 5 días del Acto 2. 2 a 5 líneas. |
+| `rR_recaida_a` | La primera recaída de la ruta, el día 2. Una opción con `{sost:1}`. |
+| `rR_grieta` | La grieta grande del día 4: lo peor de la ruta, todavía cotidiano. Una opción con `{sost:1}`. Si no se sostiene, pesa el doble. |
+| `rR_recaida_d3` | La recaída del último día (día 5). Pequeña y cotidiana. Una opción con `{sost:1}`; si no se sostiene, es el final de recaída. |
+| `sueno_1_R`, `sueno_2_R`, `sueno_3_R` | Los sueños de las noches 2, 3 y 4: lo que pasa al llegar a la meta del sueño. 4 a 7 líneas, serias. Después del segundo llega `rec_funeral`. En el tercero, la voz del abuelo hace la pregunta que nadie le hace a MC. |
 | `rR_hb_<npc>` | Conversación libre con cada persona de la ruta (ver tabla). 3 a 8 líneas. Tono de la ruta. |
 | `rR_ay_<npc>_<resultado>` | Lo que pasa cuando MC pide ayuda a esa persona (ver tabla). 4 a 10 líneas. |
 | `rR_fin_falso` | Final falso (cierre y desgaste). Silencio. Máximo 4 líneas. |
 | `rR_fin_recaida` | Final de recaída (no sostuviste el evento del día 3). Máximo 4 líneas. |
 | `rR_fin_bueno` | Final bueno: estabilización, no cura. 5 a 10 líneas. |
 | `rR_fin_abierto` | El día 3 pasa sin pedir suficiente ayuda y sin recaer. Ni bueno ni malo: queda abierto y se regresa al guardado. Máximo 5 líneas. Si `nota==1`, en la ruta 1 puede apoyarse en la nota. |
-| `rR_fin_secreto` | Escena secreta de contarlo. Atardecer en el patio. 8 a 14 líneas. Nadie arregla nada, todos escuchan. |
+| `rR_fin_secreto` | Escena secreta de contarlo. Atardecer en el patio. 8 a 14 líneas. Nadie arregla nada, todos escuchan. Se gana sin recaer, con apoyo y habiéndote acercado a todas las personas de la ruta. |
 
 Personas y resultados de ayuda por ruta (así se llaman los nodos):
 
@@ -123,6 +125,9 @@ Cada persona de la tabla necesita su `rR_hb_<npc>` y todos sus `rR_ay_<npc>_<res
 | `com_inicio` | Apertura: alarma, rótulo «Septiembre. Lunes.». Termina con `@ir cal1`. |
 | `cal1` a `cal7` | Calibración (las 7 interacciones del documento). Cada opción suma a su contador. `cal7` termina con `@calcular_ruta` y luego `@ir_ruta intro`. |
 | `rec_bueno` | Mensaje breve de la pantalla de recursos tras el final bueno. Solo líneas `>`, 2 o 3. |
+| `rec_foto`, `rec_reloj`, `rec_silbido`, `rec_funeral` | Los 4 recuerdos del abuelo (el pasado de MC). Los tres primeros se tocan en el mundo; el del funeral llega tras el segundo sueño. |
+| `fin_verdadero` | Final verdadero, «Lo extraño». Se abre cuando ya viste otros dos finales, tienes los 4 recuerdos y no recaíste. |
+| `post_malo`, `post_bueno`, `post_verdadero` | Escena corta después de los créditos, según el final. |
 | `sec_noche_R`, `sec_ocultar_R`, `sec_comida_R` | Los tres eventos secretos en el tono de cada ruta (R = 1 a 4). Ver reglas abajo. |
 
 ## Reglas del contenido (obligatorias)

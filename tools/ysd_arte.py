@@ -1057,7 +1057,7 @@ def mapa_casa():
     return {
         "nombre": "Casa", "w": w, "h": h, "suelo": suelo, "deco": deco, "sobre": sobre, "anclas": anclas,
         "inicio": {"x": 3, "y": 5, "dir": 0},  # dir: 0 abajo, 1 izquierda, 2 derecha, 3 arriba,
-        "puertas": [{"x": 4, "y": 12, "w": 1, "h": 1, "a": "afuera_casa", "tx": 5, "ty": 3, "dir": 0}],
+        "puertas": [{"x": 4, "y": 12, "w": 1, "h": 1, "a": "afuera_casa", "tx": 16, "ty": 3, "dir": 0}],
         "eventos": [
             {"x": 0, "y": 2, "w": 2, "h": 2, "tipo": "dormir", "quien": "Narración", "texto": ["Tu cama. Cinco minutos más. Siempre son cinco minutos más."]},
             {"x": 3, "y": 1, "w": 1, "h": 1, "tipo": "contemplar", "escena": "ventana", "quien": "Narración", "texto": ["Afuera todavía no sale el sol del todo."]},
@@ -1116,12 +1116,25 @@ def mapa_camino():
     for k in range(4):                     # parada de camión de 4x2 tiles: arriba (techo, sobre el personaje) y abajo (banca, sólida)
         sobre[3][30 + k] = 71 + k
         deco[4][30 + k] = 75 + k
+    # Cruce en T: tu calle llega desde el sur (x 4..7). Banqueta, asfalto y banqueta; la reja y los árboles se abren ahí.
+    for y in (10, 11, 12, 13):
+        suelo[y][4], suelo[y][5], suelo[y][6], suelo[y][7] = 20, 25, 25, 20
+        for x in (3, 4, 5, 6, 7, 8):
+            if y >= 12 and deco[y][x] in (22, 38, 21):
+                deco[y][x] = 0
+            if y >= 11 and sobre[y][x] == 39:
+                sobre[y][x] = 0
+    for x in range(2, 10):
+        if deco[13][x] == 38: deco[13][x] = 0
+        if sobre[12][x] == 39: sobre[12][x] = 0
+        if deco[13][x] == 21: deco[13][x] = 0
+    deco[12][3] = 22; deco[12][8] = 22
     return {
         "nombre": "Camino", "w": w, "h": h, "suelo": suelo, "deco": deco, "sobre": sobre,
-        "anclas": {"iker": [29, 6], "mitad": [23, 6], "poste": [22, 5], "casa": [2, 6], "escuela": [43, 6], "parada": [31, 5]},
-        "inicio": {"x": 2, "y": 6, "dir": 2},
+        "anclas": {"iker": [29, 6], "mitad": [23, 6], "poste": [22, 5], "casa": [5, 11], "escuela": [43, 6], "parada": [31, 5], "cruce": [6, 8]},
+        "inicio": {"x": 5, "y": 12, "dir": 3},
         "puertas": [
-            {"x": 0, "y": 4, "w": 1, "h": 3, "a": "afuera_casa", "tx": 10, "ty": 6, "dir": 1},
+            {"x": 4, "y": 13, "w": 4, "h": 1, "a": "afuera_casa", "tx": 32, "ty": 8, "dir": 1},
             {"x": 45, "y": 4, "w": 1, "h": 6, "a": "afuera_escuela", "tx": 1, "ty": 6, "dir": 2},
         ],
         "eventos": [
@@ -1129,144 +1142,128 @@ def mapa_camino():
             {"x": 30, "y": 4, "w": 4, "h": 1, "tipo": "parada", "quien": "Narración", "texto": ["La parada del camión."]},
             {"x": 28, "y": 9, "w": 3, "h": 1, "tipo": "texto", "quien": "Narración", "texto": ["Un vocho azul. Lleva estacionado ahí desde que tienes memoria. Nadie sabe de quién es."]},
             {"x": 10, "y": 4, "w": 1, "h": 1, "tipo": "texto", "quien": "Narración", "texto": ["Un tambo de basura. Pasa el camión los martes y los viernes. Hoy no es ni martes ni viernes."]},
+            {"x": 0, "y": 4, "w": 1, "h": 8, "tipo": "texto", "quien": "Narración", "texto": ["La avenida sigue hacia el centro. Hoy no tienes nada que hacer por allá."]},
+            {"x": 3, "y": 12, "w": 1, "h": 1, "tipo": "texto", "quien": "Narración", "texto": ["La esquina de tu calle. Desde aquí ya se oye el tráfico de la avenida."]},
         ],
         "npcs": [],
     }
 
 
 def mapa_escuela():
-    # Escuela chica: el salón (x 0..11) y la oficina de orientación (x 12..19) se abren a un pasillo corto (x 0..17, y 10..15)
-    # con la entrada al sur y la salida al patio al este.
-    w, h = 20, 17
+    # El salón de 3°B (x 0..11) y la oficina de orientación (x 12..19). El salón abre al pasillo de salones y la oficina
+    # al pasillo de oficinas; los dos pasillos dan al patio, que es el centro de la escuela.
+    w, h = 20, 9
     suelo, deco, sobre = vacio(w, h, 4), vacio(w, h), vacio(w, h)
     paredes(suelo, 0, 0, 11, 1, 51, 30)
     rect(suelo, 0, 2, 11, 7, 29)
     paredes(suelo, 12, 0, 19, 1, 51, 30)
     rect(suelo, 12, 2, 19, 5, 1)
-    # pasillo: pared norte (y 10..11), piso (y 12..13), pared sur con la entrada, tapete afuera
-    paredes(suelo, 0, 10, 17, 11, 51, 30)
-    rect(suelo, 0, 12, 17, 13, 29)
-    rect(suelo, 0, 14, 17, 14, 30)
-    rect(suelo, 6, 8, 7, 11, 29)      # puerta del salón
-    rect(suelo, 14, 6, 15, 11, 29)    # puerta de orientación
-    rect(suelo, 9, 14, 10, 15, 29)    # entrada
-    rect(suelo, 9, 15, 10, 15, 27)
-    rect(suelo, 17, 12, 17, 13, 27)   # salida al patio
-    # salón: 3 parejas de pupitres por fila (6 por fila), 5 filas; la puerta da al pasillo central entre parejas
+    rect(suelo, 6, 8, 7, 8, 29)       # puerta del salón
+    rect(suelo, 14, 6, 15, 6, 29)     # puerta de orientación
     for x in (1, 8):
-        suelo[1][x], suelo[1][x + 1], suelo[1][x + 2] = 40, 63, 64   # ventanas de 3 tiles (cristal transparente: van en el suelo)
+        suelo[1][x], suelo[1][x + 1], suelo[1][x + 2] = 40, 63, 64   # ventanas de 3 tiles (dan al patio)
     deco[1][6], deco[1][7] = 31, 32   # pizarrón
-    deco[2][0], deco[2][1] = 41, 65    # escritorio de la maestra (esquina, 2 tiles); la fila 2 queda libre de lado a lado
+    deco[2][0], deco[2][1] = 41, 65    # escritorio de la maestra
     for y in range(3, 8):
         for x in (1, 2, 4, 5, 8, 9):
             deco[y][x] = 33
     deco[2][11] = 17
-    # orientación: escritorio al centro con la orientadora detrás y la ventana de frente; el sillón contra la pared de arriba
-    # (el sprite mira hacia abajo); el centro queda libre para las sillas que dibujes
     suelo[1][14], suelo[1][15], suelo[1][16] = 40, 63, 64
     deco[3][15], deco[3][16] = 41, 65
     deco[2][12], deco[2][13] = 14, 15
     deco[2][19] = 17
-    # pasillo
-    for x in range(9, 13):
-        deco[11][x] = 34              # casilleros
-    deco[11][2] = 28                  # cartel (los otros dos carteles los pinta tools/decorado.py)
     anclas = {
-        "entrada": [9, 14], "cartel": [10, 14], "maestra": [7, 2], "banca_mc": [3, 6], "pupitre_mc": [3, 5],
-        "salon_puerta": [6, 7], "salon_centro": [7, 5], "iker_pasillo": [4, 13], "orient_pasillo": [13, 13],
-        "oficina": [15, 2], "casillero": [10, 12], "pasillo_centro": [8, 13], "patio_puerta": [16, 13],
-        "salon_fondo": [10, 7], "comedor": [7, 4],
+        "maestra": [7, 2], "banca_mc": [3, 6], "pupitre_mc": [3, 5], "salon_puerta": [6, 7], "salon_centro": [7, 5],
+        "oficina": [15, 2], "salon_fondo": [10, 7], "comedor": [7, 4],
     }
     return {
         "nombre": "Escuela", "w": w, "h": h, "suelo": suelo, "deco": deco, "sobre": sobre, "anclas": anclas,
-        "inicio": {"x": 9, "y": 14, "dir": 3},
+        "inicio": {"x": 6, "y": 7, "dir": 3},
         "puertas": [
-            {"x": 9, "y": 15, "w": 2, "h": 1, "a": "afuera_escuela", "tx": 6, "ty": 4, "dir": 0},
-            {"x": 17, "y": 12, "w": 1, "h": 2, "a": "patio", "tx": 2, "ty": 6, "dir": 2},
-            {"x": 0, "y": 12, "w": 1, "h": 2, "a": "escuela_ala", "tx": 18, "ty": 2, "dir": 1},
+            {"x": 6, "y": 8, "w": 2, "h": 1, "a": "salones", "tx": 13, "ty": 2, "dir": 0},
+            {"x": 14, "y": 6, "w": 2, "h": 1, "a": "oficinas", "tx": 3, "ty": 2, "dir": 0},
         ],
         "eventos": [
             {"x": 2, "y": 6, "w": 1, "h": 1, "tipo": "texto", "quien": "Narración", "texto": ["Tu banca. Desde aquí se ve todo el salón."]},
             {"x": 6, "y": 1, "w": 2, "h": 1, "tipo": "texto", "quien": "Narración", "texto": ["En el pizarrón quedó escrita la fecha de hoy."]},
-            {"x": 9, "y": 11, "w": 4, "h": 1, "tipo": "texto", "quien": "Narración", "texto": ["Los casilleros, uno junto a otro. El tuyo es uno más."]},
-            {"x": 2, "y": 11, "w": 1, "h": 1, "tipo": "texto", "quien": "Narración", "texto": ["Un cartel de colores sobre pedir ayuda. Hay un número abajo."]},
-            {"x": 4, "y": 11, "w": 1, "h": 1, "tipo": "texto", "quien": "Narración", "texto": ["Un cartel sobre pedir ayuda a alguien de confianza."]},
-            {"x": 8, "y": 11, "w": 1, "h": 1, "tipo": "texto", "quien": "Narración", "texto": ["El reloj del pasillo va cinco minutos adelantado. O atrasado. Nadie sabe bien."]},
-            {"x": 0, "y": 11, "w": 2, "h": 1, "tipo": "texto", "quien": "Narración", "texto": ["El periódico mural del mes. A una de las calaveritas ya le arrancaron la mitad."]},
-            {"x": 5, "y": 11, "w": 1, "h": 1, "tipo": "texto", "quien": "Narración", "texto": ["Un extintor. La etiqueta de revisión es de hace tres años."]},
+            {"x": 1, "y": 1, "w": 3, "h": 1, "tipo": "texto", "quien": "Narración", "texto": ["Por la ventana se ve el patio. Desde aquí parece más chico."]},
             {"x": 17, "y": 2, "w": 1, "h": 1, "tipo": "texto", "quien": "Narración", "texto": ["Expedientes. En alguno de esos cajones está tu nombre."]},
             {"x": 18, "y": 2, "w": 1, "h": 1, "tipo": "texto", "quien": "Narración", "texto": ["El garrafón está a la mitad. Hay vasitos de papel apilados."]},
         ],
         "npcs": [],
     }
 
-
 def mapa_patio():
-    # Patio escolar simétrico: cerca con esquinas, cancha al centro, dos bancas contra la cerca norte mirando a la cancha
-    # (centradas respecto a ella) y un árbol en cada esquina; la puerta del oeste lleva a la cancha por un camino libre.
-    w, h = 20, 12
-    suelo, deco, sobre = vacio(w, h, 19), vacio(w, h), vacio(w, h)
-    rect(suelo, 1, 2, 18, 9, 36)
-    rect(suelo, 6, 4, 13, 7, 42)
-    rect(suelo, 0, 5, 1, 7, 36)
-    rect(deco, 1, 1, w - 2, 1, 47)
-    rect(deco, 1, 10, w - 2, 10, 47)
-    rect(deco, 0, 2, 0, 9, 48)
-    rect(deco, w - 1, 2, w - 1, 9, 79)
-    deco[1][0], deco[1][w - 1], deco[10][0], deco[10][w - 1] = 53, 54, 55, 56
-    rect(deco, 0, 5, 0, 7, 0)         # hueco de la puerta
-    for x, y in ((3, 3), (16, 3), (3, 9), (16, 9)):
-        deco[y][x] = 38
-        sobre[y - 1][x] = 39
-    deco[2][6], deco[2][7] = 37, 62
-    deco[2][12], deco[2][13] = 37, 62
-    anclas = {"entrada": [2, 6], "banca": [7, 3], "banca2": [13, 3], "centro": [9, 6], "grupo": [12, 6], "cumple": [9, 6],
-              "fondo": [16, 6]}
+    # Patio central: lo rodean el edificio de salones (arriba, con ventanas y su puerta), las mallas de los lados (con la
+    # salida al pasillo de oficinas al oeste y a los talleres al este) y el vestíbulo abajo. Cancha al centro, bancas
+    # contra el edificio, árboles en las esquinas y la cooperativa abajo a la derecha.
+    w, h = 24, 16
+    suelo, deco, sobre = vacio(w, h, 36), vacio(w, h), vacio(w, h)
+    paredes(suelo, 0, 0, w - 1, 1, 51, 30)              # edificio de salones
+    for x in (2, 15):
+        suelo[1][x], suelo[1][x + 1], suelo[1][x + 2] = 40, 63, 64
+    suelo[1][11], suelo[1][12] = 52, 52                  # puerta al pasillo de salones
+    rect(suelo, 7, 5, 16, 10, 42)                        # cancha
+    rect(deco, 0, 2, 0, 14, 48)                          # malla oeste
+    rect(deco, w - 1, 2, w - 1, 14, 79)                  # malla este
+    deco[7][0] = deco[8][0] = 0                          # hueco hacia oficinas
+    deco[7][w - 1] = deco[8][w - 1] = 0                  # hueco hacia talleres
+    rect(suelo, 0, 15, w - 1, 15, 30)                    # muro del vestíbulo
+    suelo[15][11], suelo[15][12] = 27, 27                # puerta al vestíbulo
+    for x, y in ((2, 13), (21, 13), (2, 4), (21, 4)):
+        deco[y][x] = 38; sobre[y - 1][x] = 39
+    deco[2][4], deco[2][5] = 37, 62                      # bancas contra el edificio
+    deco[2][18], deco[2][19] = 37, 62
+    anclas = {"entrada": [11, 14], "banca": [5, 3], "banca2": [19, 3], "centro": [11, 8], "grupo": [14, 8], "cumple": [9, 8],
+              "fondo": [20, 8], "patio_norte": [11, 2]}
     return {
         "nombre": "Patio", "w": w, "h": h, "suelo": suelo, "deco": deco, "sobre": sobre, "anclas": anclas,
-        "inicio": {"x": 2, "y": 6, "dir": 2},
-        "puertas": [{"x": 0, "y": 5, "w": 1, "h": 3, "a": "escuela", "tx": 16, "ty": 13, "dir": 1}],
+        "inicio": {"x": 11, "y": 14, "dir": 3},
+        "puertas": [
+            {"x": 11, "y": 15, "w": 2, "h": 1, "a": "vestibulo", "tx": 6, "ty": 2, "dir": 0},
+            {"x": 11, "y": 1, "w": 2, "h": 1, "a": "salones", "tx": 10, "ty": 3, "dir": 3},
+            {"x": 0, "y": 7, "w": 1, "h": 2, "a": "oficinas", "tx": 14, "ty": 2, "dir": 1},
+            {"x": w - 1, "y": 7, "w": 1, "h": 2, "a": "talleres", "tx": 1, "ty": 2, "dir": 2},
+        ],
         "eventos": [
-            {"x": 6, "y": 2, "w": 2, "h": 1, "tipo": "contemplar", "escena": "banca", "quien": "Narración", "texto": ["Te sientas un rato en la banca."]},
-            {"x": 12, "y": 2, "w": 2, "h": 1, "tipo": "descansar", "quien": "Narración", "texto": ["Te sientas en la banca. Por un rato nadie te pide nada."]},
-            {"x": 12, "y": 8, "w": 3, "h": 2, "tipo": "texto", "quien": "Narración", "texto": ["La cooperativa: tortas, papitas con chile, Maruchan, tamarindos.", "Doña Lupe ya te conoce. Hoy no tienes hambre."]},
-            {"x": 9, "y": 2, "w": 1, "h": 1, "tipo": "texto", "quien": "Narración", "texto": ["El bebedero del patio. Siempre hay alguien echándole agua a otro."]},
-            {"x": 1, "y": 4, "w": 1, "h": 1, "tipo": "texto", "quien": "Narración", "texto": ["Un bote de basura. Alrededor hay más basura que adentro."]},
-            {"x": 18, "y": 4, "w": 1, "h": 1, "tipo": "texto", "quien": "Narración", "texto": ["Un bote de basura con una calcomanía de «¡No tires basura!». Irónico."]},
+            {"x": 4, "y": 2, "w": 2, "h": 1, "tipo": "contemplar", "escena": "banca", "quien": "Narración", "texto": ["Te sientas un rato en la banca."]},
+            {"x": 18, "y": 2, "w": 2, "h": 1, "tipo": "descansar", "quien": "Narración", "texto": ["Te sientas en la banca. Por un rato nadie te pide nada."]},
+            {"x": 18, "y": 12, "w": 3, "h": 2, "tipo": "texto", "quien": "Narración", "texto": ["La cooperativa: tortas, papitas con chile, Maruchan, tamarindos.", "Doña Lupe ya te conoce. Hoy no tienes hambre."]},
+            {"x": 8, "y": 2, "w": 1, "h": 1, "tipo": "texto", "quien": "Narración", "texto": ["El bebedero del patio. Siempre hay alguien echándole agua a otro."]},
+            {"x": 3, "y": 13, "w": 1, "h": 1, "tipo": "texto", "quien": "Narración", "texto": ["El asta bandera. Los lunes hay honores aquí y todos se forman por grupo.", "Hoy la bandera se mueve sola, sin que nadie la vea."]},
+            {"x": 1, "y": 12, "w": 1, "h": 1, "tipo": "texto", "quien": "Narración", "texto": ["Un bote de basura. Alrededor hay más basura que adentro."]},
+            {"x": 15, "y": 1, "w": 3, "h": 1, "tipo": "texto", "quien": "Narración", "texto": ["Las ventanas de los salones. En una alguien dibujó una carita en el vidrio empañado."]},
         ],
         "npcs": [],
     }
 
-
 def mapa_escuela_ala():
-    # Ala de salones, al oeste del pasillo: dirección, 1°A, 2°A (cerrados: se pintan en tools/decorado.py) y los baños.
-    w, h = 20, 6
+    # Pasillo de oficinas, al oeste del patio: orientación, dirección (cerrada) y los baños. Al este sale al patio.
+    w, h = 16, 6
     suelo, deco, sobre = vacio(w, h, 4), vacio(w, h), vacio(w, h)
     paredes(suelo, 0, 0, w - 1, 1, 51, 30)
     rect(suelo, 0, 2, w - 1, 3, 29)
     rect(suelo, 0, 4, w - 1, 4, 30)
-    suelo[1][4], suelo[1][5], suelo[1][6] = 40, 63, 64      # ventana al patio
-    suelo[1][14], suelo[1][15] = 52, 52                      # puerta de los baños (abierta)
-    rect(suelo, w - 1, 2, w - 1, 3, 27)                      # tapete hacia el pasillo
-    anclas = {"ala_centro": [10, 3], "banos_puerta": [14, 2]}
-    T = lambda x, y, ww, txt: {"x": x, "y": y, "w": ww, "h": 1, "tipo": "texto", "quien": "Narración", "texto": txt}
+    suelo[1][3], suelo[1][4] = 52, 52                       # orientación (abierta)
+    suelo[1][11], suelo[1][12] = 52, 52                     # baños (abierta)
+    rect(suelo, w - 1, 2, w - 1, 3, 27)                     # tapete hacia el patio
+    anclas = {"ala_centro": [8, 3], "banos_puerta": [11, 2], "orient_puerta": [3, 2]}
+    T_ = lambda x, y, ww, txt: {"x": x, "y": y, "w": ww, "h": 1, "tipo": "texto", "quien": "Narración", "texto": txt}
     return {
-        "nombre": "Pasillo de salones", "w": w, "h": h, "suelo": suelo, "deco": deco, "sobre": sobre, "anclas": anclas,
-        "inicio": {"x": 18, "y": 2, "dir": 1},
+        "nombre": "Pasillo de oficinas", "w": w, "h": h, "suelo": suelo, "deco": deco, "sobre": sobre, "anclas": anclas,
+        "inicio": {"x": 14, "y": 2, "dir": 1},
         "puertas": [
-            {"x": w - 1, "y": 2, "w": 1, "h": 2, "a": "escuela", "tx": 1, "ty": 12, "dir": 2},
-            {"x": 14, "y": 1, "w": 2, "h": 1, "a": "escuela_banos", "tx": 3, "ty": 4, "dir": 3},
+            {"x": w - 1, "y": 2, "w": 1, "h": 2, "a": "patio", "tx": 1, "ty": 7, "dir": 2},
+            {"x": 3, "y": 1, "w": 2, "h": 1, "a": "escuela", "tx": 14, "ty": 5, "dir": 3},
+            {"x": 11, "y": 1, "w": 2, "h": 1, "a": "escuela_banos", "tx": 3, "ty": 4, "dir": 3},
         ],
         "eventos": [
-            T(1, 1, 2, ["Dirección. La puerta está cerrada; adentro se oye una radio con las noticias."]),
-            T(4, 1, 3, ["Desde la ventana se ve el patio. Alguien juega solo con un balón."]),
-            T(8, 1, 2, ["1°A. Están en clase. Alguien lee en voz alta y se traba en cada palabra."]),
-            T(11, 1, 2, ["2°A. El salón está vacío; las sillas siguen arriba de las bancas desde ayer."]),
-            T(17, 1, 1, ["Un cartel de la feria de ciencias. Es del año pasado."]),
+            T_(7, 1, 2, ["Dirección. La puerta está cerrada; adentro se oye una radio con las noticias."]),
+            T_(1, 1, 1, ["Un letrero: «Orientación educativa. Toca antes de entrar». Nadie toca."]),
+            T_(14, 1, 1, ["Un cartel de la feria de ciencias. Es del año pasado."]),
         ],
         "npcs": [],
     }
-
 
 def mapa_escuela_banos():
     # Baños: lavabos con espejo a la izquierda, cubículos a la derecha, puerta abajo. Los pinta tools/decorado.py.
@@ -1280,7 +1277,7 @@ def mapa_escuela_banos():
     return {
         "nombre": "Baños", "w": w, "h": h, "suelo": suelo, "deco": deco, "sobre": sobre, "anclas": anclas,
         "inicio": {"x": 3, "y": 4, "dir": 3},
-        "puertas": [{"x": 3, "y": 5, "w": 2, "h": 1, "a": "escuela_ala", "tx": 14, "ty": 2, "dir": 0}],
+        "puertas": [{"x": 3, "y": 5, "w": 2, "h": 1, "a": "oficinas", "tx": 11, "ty": 2, "dir": 0}],
         "eventos": [
             T(1, 2, 3, ["Te ves en el espejo. Tienes ojeras.", "Te echas agua en la cara. Por un segundo no piensas en nada."]),
             T(5, 3, 3, ["Un cubículo. En la puerta alguien escribió «ánimo». Alguien más le dibujó una carita."]),
@@ -1290,47 +1287,61 @@ def mapa_escuela_banos():
 
 
 def mapa_afuera_casa():
-    # Frente de la casa: fachada con la puerta, un jardincito con arbustos y macetas, la reja con su portón y la banqueta.
-    # La banqueta sigue a la derecha hacia el camino; a la izquierda la cierra un seto.
-    w, h = 12, 8
+    # Tu calle: tu casa al centro y una casa vecina a cada lado (las fachadas las pinta tools/decorado.py), jardincitos con
+    # reja y portón, banqueta, la calle (sin línea: es de colonia), la banqueta y la barda de enfrente con el terreno baldío.
+    # Al oeste la calle es cerrada (un muro); al este da vuelta hacia la avenida.
+    w, h = 34, 13
     suelo, deco, sobre = vacio(w, h, 19), vacio(w, h), vacio(w, h)
-    rect(suelo, 1, 0, 10, 0, 4)            # techo
-    rect(suelo, 1, 1, 10, 1, 50)           # fachada (dos filas de muro)
-    rect(suelo, 1, 2, 10, 2, 3)
-    suelo[2][5] = 52                       # puerta (abierta) de la casa
-    suelo[3][5] = 27                       # tapete
-    rect(suelo, 5, 4, 5, 4, 20)            # caminito al portón
-    deco[3][3] = 17                        # macetas junto a la puerta
-    deco[3][7] = 17
-    for x in (1, 2, 9, 10):
-        deco[3][x] = 21                    # arbustos pegados a la fachada
-    deco[3][0] = 38                        # árbol al lado de la casa
-    sobre[2][0] = 39
-    rect(deco, 0, 5, w - 1, 5, 22)         # reja
-    deco[5][5] = 0                         # portón
-    rect(suelo, 0, 5, w - 1, 7, 20)        # banqueta
-    suelo[5][5] = 20
-    rect(deco, 0, 6, 0, 7, 21)             # seto que cierra la banqueta a la izquierda
-    deco[7][9] = 23                        # farola en la orilla de la banqueta
-    sobre[6][9] = 24
-    anclas = {"puerta_casa": [5, 3], "banqueta": [6, 6], "jardin": [7, 4]}
+    for x0 in (1, 12, 23):                 # tres casas de 10 tiles: techo, fachada (dos filas)
+        rect(suelo, x0, 0, x0 + 9, 0, 4)
+        rect(suelo, x0, 1, x0 + 9, 1, 50)
+        rect(suelo, x0, 2, x0 + 9, 2, 3)
+    suelo[2][16] = 52                      # tu puerta (abierta)
+    suelo[3][16] = 27
+    rect(suelo, 16, 4, 16, 4, 20)          # caminito al portón
+    for x in (5, 27):                      # caminitos de los vecinos
+        rect(suelo, x, 3, x, 4, 20)
+    deco[3][14] = 17; deco[3][18] = 17     # macetas de tu mamá
+    for x in (12, 13, 20, 21, 1, 2, 9, 10, 23, 24, 31, 32):
+        deco[3][x] = 21                    # arbustos pegados a las fachadas
+    deco[3][11] = 38; sobre[2][11] = 39    # árboles entre casas
+    deco[3][22] = 38; sobre[2][22] = 39
+    rect(deco, 1, 5, w - 2, 5, 22)         # reja de los jardines
+    for x in (5, 16, 27):
+        deco[5][x] = 0                     # portones
+    rect(suelo, 0, 5, w - 1, 7, 20)        # banqueta norte
+    rect(suelo, 0, 8, w - 1, 9, 25)        # calle de colonia
+    rect(suelo, 0, 10, w - 1, 10, 20)      # banqueta sur
+    rect(deco, 0, 11, w - 1, 11, 22)       # barda de enfrente
+    for x in range(3, w, 7):               # árboles del baldío, detrás de la barda
+        deco[12][x] = 38; sobre[11][x] = 39
+    rect(deco, 0, 5, 0, 10, 21)            # cerrada: muro de arbustos al oeste
+    deco[7][7] = 23; sobre[6][7] = 24      # farolas en la orilla de la banqueta
+    deco[7][24] = 23; sobre[6][24] = 24
+    deco[10][15] = 23; sobre[9][15] = 24
+    anclas = {"puerta_casa": [16, 3], "banqueta": [17, 7], "jardin": [18, 4], "cerrada": [1, 8], "esquina": [32, 8]}
+    T_ = lambda x, y, ww, txt: {"x": x, "y": y, "w": ww, "h": 1, "tipo": "texto", "quien": "Narración", "texto": txt}
     return {
-        "nombre": "Afuera de tu casa", "w": w, "h": h, "suelo": suelo, "deco": deco, "sobre": sobre, "anclas": anclas,
-        "inicio": {"x": 5, "y": 3, "dir": 0},
+        "nombre": "Tu calle", "w": w, "h": h, "suelo": suelo, "deco": deco, "sobre": sobre, "anclas": anclas,
+        "inicio": {"x": 16, "y": 3, "dir": 0},
         "puertas": [
-            {"x": 5, "y": 2, "w": 1, "h": 1, "a": "casa", "tx": 4, "ty": 11, "dir": 3},
-            {"x": 11, "y": 6, "w": 1, "h": 2, "a": "camino", "tx": 1, "ty": 5, "dir": 2},
+            {"x": 16, "y": 2, "w": 1, "h": 1, "a": "casa", "tx": 4, "ty": 11, "dir": 3},
+            {"x": 33, "y": 6, "w": 1, "h": 5, "a": "camino", "tx": 5, "ty": 12, "dir": 3},
         ],
         "eventos": [
-            {"x": 2, "y": 2, "w": 2, "h": 1, "tipo": "texto", "quien": "Narración", "texto": ["Tu casa. Desde afuera se ve igual que todas las de la cuadra.", "Nadie que pase sabría nada."]},
-            {"x": 7, "y": 3, "w": 1, "h": 1, "tipo": "texto", "quien": "Narración", "texto": ["Las macetas de tu mamá. Alguien las riega todas las mañanas, aunque nadie diga nada."]},
-            {"x": 3, "y": 4, "w": 1, "h": 1, "tipo": "texto", "quien": "Narración", "texto": ["El perro duerme hecho bolita. Abre un ojo, te ve, mueve la cola dos veces y lo vuelve a cerrar."]},
-            {"x": 8, "y": 4, "w": 1, "h": 1, "tipo": "texto", "quien": "Narración", "texto": ["Tu bici. Hace meses que no la usas. Tiene la llanta de atrás medio baja."]},
-            {"x": 9, "y": 7, "w": 1, "h": 1, "tipo": "texto", "quien": "Narración", "texto": ["El poste tiene pegados anuncios viejos: clases de inglés, un perrito perdido, «se renta cuarto»."]},
+            T_(13, 2, 2, ["Tu casa. Desde afuera se ve igual que todas las de la cuadra.", "Nadie que pase sabría nada."]),
+            T_(18, 3, 1, ["Las macetas de tu mamá. Alguien las riega todas las mañanas, aunque nadie diga nada."]),
+            T_(14, 4, 1, ["El perro duerme hecho bolita. Abre un ojo, te ve, mueve la cola dos veces y lo vuelve a cerrar."]),
+            T_(19, 4, 1, ["Tu bici. Hace meses que no la usas. Tiene la llanta de atrás medio baja."]),
+            T_(3, 2, 2, ["La casa de la vecina. Barre la banqueta todas las mañanas, aunque ya esté limpia.", "Cuando eras chiquito te regalaba dulces. Ahora nomás te saluda."]),
+            T_(25, 2, 2, ["La casa de enfrente de la parada. Tienen la tele tan alta que se oye la novela desde la banqueta."]),
+            T_(7, 7, 1, ["El poste tiene pegados anuncios viejos: clases de inglés, un perrito perdido, «se renta cuarto»."]),
+            {"x": 0, "y": 6, "w": 1, "h": 4, "tipo": "texto", "quien": "Narración", "texto": ["La calle se acaba aquí. Del otro lado está el terreno baldío donde jugabas futbol de chiquito.", "Ya nadie juega ahí."]},
+            T_(12, 11, 3, ["La barda de enfrente. Alguien pintó un corazón con iniciales. Ya casi no se ve."]),
+            T_(28, 8, 3, ["Otro vocho. En esta colonia hay más vochos que árboles."]),
         ],
         "npcs": [],
     }
-
 
 def mapa_afuera_escuela():
     # Frente de la escuela: fachada alta (la pinta tools/decorado.py encima: letrero, ventanas y portón), explanada,
@@ -1360,13 +1371,109 @@ def mapa_afuera_escuela():
         "nombre": "Entrada de la escuela", "w": w, "h": h, "suelo": suelo, "deco": deco, "sobre": sobre, "anclas": anclas,
         "inicio": {"x": 2, "y": 6, "dir": 2},
         "puertas": [
-            {"x": 6, "y": 3, "w": 2, "h": 1, "a": "escuela", "tx": 9, "ty": 14, "dir": 3},
+            {"x": 6, "y": 3, "w": 2, "h": 1, "a": "vestibulo", "tx": 6, "ty": 5, "dir": 3},
             {"x": 0, "y": 6, "w": 1, "h": 2, "a": "camino", "tx": 44, "ty": 6, "dir": 1},
         ],
         "eventos": [
             {"x": 2, "y": 3, "w": 2, "h": 1, "tipo": "texto", "quien": "Narración", "texto": ["«Escuela Secundaria Técnica 42». A la placa ya se le cayó un tornillo y cuelga de lado."]},
             {"x": 10, "y": 3, "w": 2, "h": 1, "tipo": "texto", "quien": "Narración", "texto": ["Horario de entrada: 7:00. Cierre de puerta: 7:10. Alguien escribió abajo «no aplica para la maestra»."]},
             {"x": 3, "y": 7, "w": 1, "h": 1, "tipo": "texto", "quien": "Narración", "texto": ["Alguien dejó un chicle pegado en el poste. Ya es parte del poste."]},
+        ],
+        "npcs": [],
+    }
+
+
+def mapa_vestibulo():
+    # Vestíbulo: entras por el portón (abajo) y sales al patio (arriba). Casilleros contra la pared, el periódico mural,
+    # carteles y la ventanilla de prefectura (los pinta tools/decorado.py).
+    w, h = 14, 8
+    suelo, deco, sobre = vacio(w, h, 4), vacio(w, h), vacio(w, h)
+    paredes(suelo, 0, 0, w - 1, 1, 51, 30)
+    suelo[1][6], suelo[1][7] = 52, 52                       # salida al patio
+    rect(suelo, 0, 2, w - 1, 5, 29)
+    rect(suelo, 0, 6, w - 1, 6, 30)
+    rect(suelo, 6, 6, 7, 6, 29)                             # entrada
+    rect(suelo, 6, 7, 7, 7, 27)
+    for x in (9, 10, 11, 12):
+        deco[1][x] = 34                                     # casilleros
+    deco[1][1] = 28                                         # cartel
+    deco[2][12], deco[2][13] = 41, 65                       # ventanilla de prefectura
+    anclas = {"entrada": [6, 5], "cartel": [3, 2], "casillero": [10, 2], "pasillo_centro": [7, 4], "iker_pasillo": [3, 4],
+              "orient_pasillo": [11, 4], "patio_puerta": [6, 2]}
+    T_ = lambda x, y, ww, txt: {"x": x, "y": y, "w": ww, "h": 1, "tipo": "texto", "quien": "Narración", "texto": txt}
+    return {
+        "nombre": "Vestíbulo", "w": w, "h": h, "suelo": suelo, "deco": deco, "sobre": sobre, "anclas": anclas,
+        "inicio": {"x": 6, "y": 5, "dir": 3},
+        "puertas": [
+            {"x": 6, "y": 7, "w": 2, "h": 1, "a": "afuera_escuela", "tx": 6, "ty": 4, "dir": 0},
+            {"x": 6, "y": 1, "w": 2, "h": 1, "a": "patio", "tx": 11, "ty": 14, "dir": 3},
+        ],
+        "eventos": [
+            T_(9, 1, 4, ["Los casilleros, uno junto a otro. El tuyo es uno más."]),
+            T_(1, 1, 1, ["Un cartel de colores sobre pedir ayuda. Hay un número abajo."]),
+            T_(2, 1, 1, ["Un cartel sobre pedir ayuda a alguien de confianza."]),
+            T_(3, 1, 2, ["El periódico mural del mes. A una de las calaveritas ya le arrancaron la mitad."]),
+            T_(8, 1, 1, ["El reloj del vestíbulo va cinco minutos adelantado. O atrasado. Nadie sabe bien."]),
+            T_(12, 2, 2, ["La ventanilla de prefectura. Hay una pila de reportes esperando firma. Ojalá ninguno sea tuyo."]),
+            T_(5, 1, 1, ["Un extintor. La etiqueta de revisión es de hace tres años."]),
+        ],
+        "npcs": [],
+    }
+
+
+def mapa_salones():
+    # Pasillo de salones, al norte del patio: 1°A y 2°B cerrados, tu salón (3°B) abierto y las escaleras al segundo piso.
+    w, h = 22, 6
+    suelo, deco, sobre = vacio(w, h, 4), vacio(w, h), vacio(w, h)
+    paredes(suelo, 0, 0, w - 1, 1, 51, 30)
+    rect(suelo, 0, 2, w - 1, 3, 29)
+    rect(suelo, 0, 4, w - 1, 4, 30)
+    rect(suelo, 10, 4, 11, 4, 29)                           # salida al patio
+    rect(suelo, 10, 5, 11, 5, 27)
+    suelo[1][13], suelo[1][14] = 52, 52                     # 3°B (abierta)
+    for x in (18, 19, 20):
+        deco[1][x] = 34                                     # (placeholder sólido; las escaleras las pinta decorado)
+    anclas = {"salones_centro": [11, 3], "salon_3b": [13, 2], "escaleras": [19, 3], "salones_fin": [20, 3], "salones_inicio": [1, 3]}
+    T_ = lambda x, y, ww, txt: {"x": x, "y": y, "w": ww, "h": 1, "tipo": "texto", "quien": "Narración", "texto": txt}
+    return {
+        "nombre": "Pasillo de salones", "w": w, "h": h, "suelo": suelo, "deco": deco, "sobre": sobre, "anclas": anclas,
+        "inicio": {"x": 10, "y": 3, "dir": 3},
+        "puertas": [
+            {"x": 10, "y": 5, "w": 2, "h": 1, "a": "patio", "tx": 11, "ty": 2, "dir": 0},
+            {"x": 13, "y": 1, "w": 2, "h": 1, "a": "escuela", "tx": 6, "ty": 7, "dir": 3},
+        ],
+        "eventos": [
+            T_(2, 1, 2, ["1°A. Están en clase. Alguien lee en voz alta y se traba en cada palabra."]),
+            T_(7, 1, 2, ["2°B. El salón está vacío; las sillas siguen arriba de las bancas desde ayer."]),
+            T_(15, 1, 1, ["«3°B». Tu salón. Alguien le agregó una carita al letrero."]),
+            T_(18, 1, 3, ["Las escaleras al segundo piso. Hay una cadena con un letrero: «Solo turno vespertino»."]),
+            T_(5, 1, 1, ["El reloj del pasillo. Siempre parece que faltan diez minutos para algo."]),
+        ],
+        "npcs": [],
+    }
+
+
+def mapa_talleres():
+    # Ala de talleres, al este del patio: laboratorio, biblioteca y taller de dibujo (cerrados) y una banca.
+    w, h = 16, 6
+    suelo, deco, sobre = vacio(w, h, 4), vacio(w, h), vacio(w, h)
+    paredes(suelo, 0, 0, w - 1, 1, 51, 30)
+    rect(suelo, 0, 2, w - 1, 3, 29)
+    rect(suelo, 0, 4, w - 1, 4, 30)
+    rect(suelo, 0, 2, 0, 3, 27)                             # tapete hacia el patio
+    suelo[1][6], suelo[1][7], suelo[1][8] = 40, 63, 64      # ventana de la biblioteca
+    deco[2][14], deco[2][15] = 37, 62                       # banca
+    anclas = {"talleres_centro": [8, 3], "talleres_banca": [14, 3]}
+    T_ = lambda x, y, ww, txt: {"x": x, "y": y, "w": ww, "h": 1, "tipo": "texto", "quien": "Narración", "texto": txt}
+    return {
+        "nombre": "Talleres", "w": w, "h": h, "suelo": suelo, "deco": deco, "sobre": sobre, "anclas": anclas,
+        "inicio": {"x": 1, "y": 2, "dir": 2},
+        "puertas": [{"x": 0, "y": 2, "w": 1, "h": 2, "a": "patio", "tx": 22, "ty": 7, "dir": 1}],
+        "eventos": [
+            T_(2, 1, 2, ["Laboratorio. Huele a alcohol y a algo quemado de la clase pasada."]),
+            T_(6, 1, 3, ["Por la ventana se ve la biblioteca: mesas vacías y un ventilador que da vueltas solo."]),
+            T_(10, 1, 2, ["Taller de dibujo. En la puerta hay pegado un dibujo de un perro con alas. Está bien bonito."]),
+            {"x": 14, "y": 2, "w": 2, "h": 1, "tipo": "descansar", "quien": "Narración", "texto": ["Una banca escondida en el pasillo de talleres. Casi nadie pasa por aquí."]},
         ],
         "npcs": [],
     }
@@ -1380,22 +1487,22 @@ SALAS = [
     ("casa_cuarto", "casa", "Tu cuarto", "casa", (0, 0, 7, 6)),
     ("casa_cocina", "casa", "Cocina y sala", "casa", (10, 0, 19, 6)),
     ("casa_pasillo", "casa", "Pasillo de la casa", "casa", (0, 8, 8, 12)),
-    ("camino", "camino", "Camino", "camino", (0, 0, 45, 13)),
-    ("escuela_salon", "escuela", "Salón", "escuela", (0, 0, 11, 8)),
+    ("camino", "camino", "La avenida", "camino", (0, 0, 45, 13)),
+    ("escuela_salon", "escuela", "Salón 3°B", "escuela", (0, 0, 11, 8)),
     ("escuela_oficina", "escuela", "Orientación", "escuela", (12, 0, 19, 6)),
-    ("escuela_pasillo", "escuela", "Pasillo y entrada", "escuela", (0, 10, 17, 15)),
-    ("patio", "patio", "Patio", "patio", (0, 0, 19, 11)),
-    ("escuela_ala", "escuela", "Pasillo de salones", "escuela_ala", (0, 0, 19, 5)),
+    ("escuela_pasillo", "escuela", "Vestíbulo", "vestibulo", (0, 0, 13, 7)),
+    ("patio", "patio", "Patio", "patio", (0, 0, 23, 15)),
+    ("escuela_salones", "escuela", "Pasillo de salones", "salones", (0, 0, 21, 5)),
+    ("escuela_ala", "escuela", "Pasillo de oficinas", "oficinas", (0, 0, 15, 5)),
+    ("escuela_talleres", "escuela", "Talleres", "talleres", (0, 0, 15, 5)),
     ("escuela_banos", "escuela", "Baños", "escuela_banos", (0, 0, 7, 5)),
-    ("casa_afuera", "camino", "Afuera de tu casa", "afuera_casa", (0, 0, 11, 7)),
+    ("casa_afuera", "camino", "Tu calle", "afuera_casa", (0, 0, 33, 12)),
     ("escuela_afuera", "camino", "Entrada de la escuela", "afuera_escuela", (0, 0, 13, 9)),
 ]
 # puertas entre salas del mismo lugar: (sala de origen, rect de la puerta, sala de destino, tile de llegada, dirección). Coordenadas del boceto.
 UNIONES = [
     ("casa_cuarto", (1, 6, 1, 1), "casa_pasillo", (1, 10), 0), ("casa_pasillo", (1, 9, 1, 1), "casa_cuarto", (1, 5), 3),
     ("casa_cocina", (13, 6, 2, 1), "casa_pasillo", (7, 10), 0), ("casa_pasillo", (7, 8, 2, 1), "casa_cocina", (13, 5), 3),
-    ("escuela_salon", (6, 8, 2, 1), "escuela_pasillo", (6, 12), 0), ("escuela_pasillo", (6, 10, 2, 1), "escuela_salon", (6, 7), 3),
-    ("escuela_oficina", (14, 6, 2, 1), "escuela_pasillo", (14, 12), 0), ("escuela_pasillo", (14, 10, 2, 1), "escuela_oficina", (14, 5), 3),
 ]
 # sala -> inicio (tile del boceto)
 INICIOS = {"casa_cuarto": (3, 5, 0)}
@@ -1449,7 +1556,9 @@ def construir_salas(fuentes):
 
 FUENTES = lambda: {"casa": mapa_casa(), "camino": mapa_camino(), "escuela": mapa_escuela(), "patio": mapa_patio(),
                    "afuera_casa": mapa_afuera_casa(), "afuera_escuela": mapa_afuera_escuela(),
-                   "escuela_ala": mapa_escuela_ala(), "escuela_banos": mapa_escuela_banos()}
+                   "escuela_banos": mapa_escuela_banos(),
+                   "vestibulo": mapa_vestibulo(), "salones": mapa_salones(), "talleres": mapa_talleres(),
+                   "oficinas": mapa_escuela_ala()}
 
 
 def solo_mapas():

@@ -366,18 +366,26 @@
     recaida: "Hubo una recaída. Es parte de lo que pasa, y no define lo que sigue. Puedes volver al último guardado e intentarlo distinto.",
     abierto: "El día pasa sin cerrarse del todo. Queda abierto. Puedes volver al último guardado y buscar apoyo antes.",
     bueno: "No se arregló todo. Es una estabilización, no una cura. Pero esta vez no lo cargaste solo.",
-    secreto: "Lo contaste, y todos escucharon. Nadie arregló nada, pero ya no estás solo con esto."
+    secreto: "Lo contaste, y todos escucharon. Nadie arregló nada, pero ya no estás solo con esto.",
+    verdadero: "Dijiste lo que llevabas cinco años aguantando. Extrañar a alguien no se cura. Pero ya no tienes que hacerlo a escondidas."
   };
   UI.pantallaFinal = function (tipo, titulo, q) {
     Au.ambiente(null); Au.apagar(0); canvas.style.filter = "";
-    var bueno = tipo === "bueno" || tipo === "secreto";
+    var bueno = tipo === "bueno" || tipo === "secreto" || tipo === "verdadero";
     var rec = (D.nodos.rec_bueno || []).map(function (o) { return "<p>" + esc(o.x) + "</p>"; }).join("");
     var P = Est.prog, total = 0;
     [1, 2, 3, 4].forEach(function (r) { total += P.finales[r] ? Object.keys(P.finales[r]).length : 0; });
     var puede = Est.cargar(q.slot) && Est.cargar(q.slot).fase !== "fin";
-    mostrarPantalla('<div class="ysd-pantalla"><h2 data-foco>Final: ' + esc(titulo) + " · " + esc(F.NOMBRE_RUTA[q.ruta]) + "</h2><p>" + esc(TXT_FINAL[tipo]) + "</p>" + (bueno ? rec : "") +
+    // Pista para el final verdadero (sin decir cómo): si te faltan recuerdos, o si ya los tienes pero el juego aún no lo abre.
+    var pista = "";
+    if (tipo !== "verdadero" && q.recuerdos && Object.keys(q.recuerdos).length) {
+      pista = F.recuerdosCompletos() && !F.verdaderoAbierto() ? "Hay algo que MC todavía no ha dicho. Quizá en otra vuelta." :
+        !F.recuerdosCompletos() ? "Algunos recuerdos se quedaron sin encontrar." : "";
+    }
+    mostrarPantalla('<div><h2 data-foco>Final: ' + esc(titulo) + " · " + esc(F.NOMBRE_RUTA[q.ruta]) + "</h2><p>" + esc(TXT_FINAL[tipo]) + "</p>" + (bueno ? rec : "") +
       '<div class="g-callout">' + UI.recursosHTML(false) + "</div>" +
-      '<p class="g-sub">Finales vistos: ' + total + " (hay 5 tipos por ruta).</p>" +
+      (pista ? '<p class="g-sub"><em>' + esc(pista) + "</em></p>" : "") +
+      '<p class="g-sub">Finales vistos: ' + total + " (5 por camino, y uno más).</p>" +
       (!bueno && puede ? '<button class="g-btn" data-a="guardado">Volver al guardado</button>' : "") +
       '<button class="g-btn ghost" data-a="titulo">Ir al título</button></div>');
     pantalla.onclick = function (ev) {

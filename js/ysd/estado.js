@@ -58,8 +58,9 @@
   Est.guardar = function (s) { s.t = Date.now(); escribir("slot" + s.slot, JSON.stringify(s)); };
   // Copia la partida actual en otra ranura (como guardar en Omori). La partida que sigues jugando pasa a esa ranura.
   Est.guardarEn = function (s, slot) { s.slot = slot; Est.guardar(s); };
-  Est.LUGARES = { casa_cuarto: "Tu cuarto", casa_cocina: "Cocina", casa_pasillo: "Pasillo de la casa", camino: "El camino", escuela_pasillo: "Pasillo de la escuela",
-    escuela_salon: "El salón", escuela_oficina: "Orientación", patio: "El patio" };
+  Est.LUGARES = { casa_cuarto: "Tu cuarto", casa_cocina: "Cocina", casa_pasillo: "Pasillo de la casa", camino: "La avenida", escuela_pasillo: "Vestíbulo", escuela_salones: "Pasillo de salones", escuela_talleres: "Talleres",
+    escuela_salon: "El salón", escuela_oficina: "Orientación", patio: "El patio", escuela_ala: "Pasillo de oficinas", escuela_banos: "Baños",
+    casa_afuera: "Tu calle", escuela_afuera: "Entrada de la escuela" };
   Est.resumenTxt = function (r) {
     if (r.vacio) return "Vacía";
     var f = r.fase === "acto2" ? "Día " + r.dia + " de 3" : r.fase === "fin" ? "Terminada" : "Lunes, la mañana";
@@ -71,6 +72,6 @@
   Est.ultimaRanura = function () { var l = Est.listar().filter(function (r) { return !r.vacio; }); l.sort(function (a, b) { return b.fecha - a.fecha; }); return l[0] || null; };
 
   /* ---------- Reglas de números (ajustables en un solo lugar) ---------- */
-  Est.NUM = { estMax: 6, estMin0: 3, bloques: 12, cargaMax: 10, recupera: 2, recuperaCansado: 1, cargaCansado: 8 };
+  Est.NUM = { estMax: 6, estMin0: 3, bloques: 12, cargaMax: 10, recupera: 2, recuperaCansado: 1, cargaCansado: 8, dias: 5 };
   Est.clamp = function (v, a, b) { return Math.max(a, Math.min(b, v)); };
 })();

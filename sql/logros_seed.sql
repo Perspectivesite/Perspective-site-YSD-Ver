@@ -15,5 +15,7 @@ INSERT INTO logros (clave, juego, oculto) VALUES
 ('ysd_ultimo_mensaje', 'ysd', 1),
 ('ysd_segundo_intento', 'ysd', 1),
 ('ysd_lo_guarde', 'ysd', 1),
-('ysd_contarlo', 'ysd', 1)
+('ysd_contarlo', 'ysd', 1),
+('ysd_album', 'ysd', 1),
+('ysd_lo_extrano', 'ysd', 1)
 ON DUPLICATE KEY UPDATE juego = VALUES(juego), oculto = VALUES(oculto);

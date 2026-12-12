@@ -80,7 +80,7 @@ MC: Hoy me cansé de hacerme el gracioso.
 ## r3_acto2
 > Pasan los días. Los chistes salen casi solos.
 > Lo que cargas debajo, no tanto.
-> Quedan tres días por delante.
+> Quedan cinco días por delante.
 
 ## r3_d1
 > Suena la alarma. El celular ya tiene mensajes.
@@ -294,7 +294,7 @@ MC(esperanzado): Gracias por quedarse.
 - jaja algo así -> .
 - se me acabó el presupuesto -> .
 
-## msg_3_d3_b
+## msg_3_d5_b
 @de Iker
 @msg sigues ahí?
 @ultimo

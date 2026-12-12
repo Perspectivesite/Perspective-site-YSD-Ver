@@ -15,6 +15,7 @@
   function marco() {
     var z = zoom(), fit = PW && PH ? Math.min(W / PW, H / PH) : 0;
     if (!(M && M.zoom) && fit >= 1 && fit < z && fit >= z * 0.8) z = fit;
+    z *= 1 + 0.14 * auraK().barras;
     VW = W / z; VH = H / z; return z;
   }
   var DIRS = [[0, 1], [-1, 0], [1, 0], [0, -1]];            // abajo, izquierda, derecha, arriba
@@ -236,6 +237,8 @@
   /* ---------- Conversación mínima de interacción (la usa el flujo) ---------- */
   function objetivoDelante() {
     var d = DIRS[E.dir], px = E.x + d[0] * 20, py = E.y - 10 + d[1] * 20, hit = null;
+    (Mu.brillos || []).forEach(function (b) { if (b.mapa === E.mapa && dentro(b, px, py)) hit = { brillo: b }; });
+    if (hit) return hit;
     npcsAqui().forEach(function (n) { if (dentro({ x: n.x, y: n.y, w: n.tipo === "grupo" ? 2 : 1, h: 1 }, px, py)) hit = { npc: n }; });
     if (!hit) (M.eventos || []).forEach(function (ev) { if (dentro(ev, px, py)) hit = { ev: ev }; });
     if (!hit && Y.INSPEC) {          // objetos del ambiente (maceta, sillón…): un comentario por tile, según el id
@@ -250,6 +253,7 @@
   Mu.interactuar = function () {
     var hit = objetivoDelante();
     if (!hit) return;
+    if (hit.brillo && Y.alBrillo) return Y.alBrillo(hit.brillo);
     if (hit.npc && Y.alNpc) Y.alNpc(hit.npc);
     else if (hit.ev && Y.alEvento) Y.alEvento(hit.ev);
     else if (hit.obj && Y.alObjeto) Y.alObjeto(hit.obj);
@@ -301,7 +305,7 @@
 
   /* ---------- Bucle ---------- */
   var tPaso = 0;
-  Mu.velocidad = function () { var e = Mu.amb.estamina; return e <= 1 ? 0.6 : e <= 3 ? 0.8 : 1; };
+  Mu.velocidad = function () { var e = Mu.amb.estamina; return (e <= 1 ? 0.6 : e <= 3 ? 0.8 : 1) * (Mu.amb.carga >= 8 ? 0.85 : 1) * (Mu.sueno ? Mu.sueno.vel || 0.7 : 1); };
 
   function moverNpcs(dt) {
     Mu.npcs.forEach(function (n) {
@@ -345,6 +349,7 @@
     if (!M) return;
     moverNpcs(dt);
     moverSeguidor(dt);
+    if (E.aura && E.aura.modo === "on" && !Mu.lugarAura()) Mu.terminarAura();     // te alejaste de la ventana
     if (Mu.bloq || E.trans || Y.modal || Mu.cargando) { E.mov = false; return; }
     var vx = (teclas.d ? 1 : 0) - (teclas.i ? 1 : 0), vy = (teclas.b ? 1 : 0) - (teclas.u ? 1 : 0);
     E.mov = !!(vx || vy);
@@ -398,6 +403,60 @@
   }
   // Lugares para quedarte mirando (escenas contemplativas): un destello que flota encima y, de cerca, «Z · Quedarte mirando».
   // Si ya lo miraste hoy, el destello se ve apagado.
+  // Recuerdos: brillo dorado que flota sobre el objeto, con «Z · Recordar» cuando estás cerca.
+  Mu.brillos = [];
+  function brillosRecuerdo(ctx, cam) {
+    var t = Motor.reducirMovimiento ? 0 : J.t;
+    Mu.brillos.forEach(function (b) {
+      if (b.mapa !== E.mapa) return;
+      var cx = Math.round((b.x + 0.5) * T - cam.x), cy = Math.round(b.y * T + 10 - cam.y + Math.sin(t / 450) * 3), r = 4 + Math.sin(t / 260);
+      ctx.save(); ctx.globalAlpha = 0.7 + 0.3 * Math.sin(t / 300); ctx.fillStyle = "#ffd98a";
+      ctx.beginPath(); ctx.moveTo(cx, cy - r * 1.8); ctx.lineTo(cx + r * 0.45, cy - r * 0.45); ctx.lineTo(cx + r * 1.8, cy); ctx.lineTo(cx + r * 0.45, cy + r * 0.45);
+      ctx.lineTo(cx, cy + r * 1.8); ctx.lineTo(cx - r * 0.45, cy + r * 0.45); ctx.lineTo(cx - r * 1.8, cy); ctx.lineTo(cx - r * 0.45, cy - r * 0.45); ctx.closePath(); ctx.fill();
+      var dx = E.x - (b.x + 0.5) * T, dy = E.y - (b.y + 1) * T;
+      if (Math.abs(dx) < 48 && Math.abs(dy) < 60) {
+        ctx.globalAlpha = 1; ctx.font = "bold 9px 'Open Sans', sans-serif"; ctx.textAlign = "center";
+        var w = ctx.measureText("Z · Recordar").width + 10;
+        ctx.fillStyle = "rgba(11,15,26,.8)"; ctx.fillRect(cx - w / 2, cy - 30, w, 14);
+        ctx.fillStyle = "#ffe9b8"; ctx.fillText("Z · Recordar", cx, cy - 20);
+      }
+      ctx.restore();
+    });
+  }
+  // Sueño: todo más oscuro y morado, viñeta que late con el corazón y grano, como una pesadilla.
+  Mu.dibujarSueno = function (ctx, cam) {
+    var S = Mu.sueno, t = Motor.reducirMovimiento ? 0 : performance.now() - S.t0, lat = Math.pow(Math.max(0, Math.sin(t / 1300 * Math.PI * 2)), 8), i;
+    ctx.save();
+    ctx.globalCompositeOperation = "multiply"; ctx.fillStyle = S.duro ? "#b07a92" : "#9a8ab8"; ctx.fillRect(0, 0, W, H);
+    ctx.globalCompositeOperation = "source-over";
+    var g = ctx.createRadialGradient(W / 2, H / 2, H * 0.25, W / 2, H / 2, H * 0.85);
+    g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(" + (S.duro ? "40,0,10," : "5,0,20,") + (0.5 + 0.2 * lat).toFixed(2) + ")");
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    if (!Motor.reducirMovimiento) for (i = 0; i < 70; i++) { ctx.fillStyle = "rgba(255,255,255," + (Math.random() * 0.08).toFixed(3) + ")"; ctx.fillRect(Math.random() * W, Math.random() * H, 1, 1); }
+    ctx.restore();
+  };
+  // Destello blanco (al tocar un recuerdo): sube a blanco y baja; cb a la mitad.
+  Mu.destello = function (cb) { E.flash = { t0: performance.now(), cb: cb, hecho: false }; };
+  // Pensamientos intrusos: texto que aparece junto a MC, se queda un momento y se desvanece.
+  Mu.pensar = function (texto) { E.pens = { texto: texto, t0: performance.now(), dx: (Math.random() - 0.5) * 60 }; };
+  function pensamiento(ctx, cam) {
+    var P = E.pens; if (!P) return;
+    var tr = performance.now() - P.t0, dur = 4200; if (tr > dur) { E.pens = null; return; }
+    var a = tr < 600 ? tr / 600 : tr > dur - 900 ? (dur - tr) / 900 : 1, z = cam.z;
+    var x = (E.x - cam.x) * z + P.dx, y = (E.y - 48 - cam.y) * z - tr / 120;
+    ctx.save(); ctx.globalAlpha = a * 0.9; ctx.font = "italic 13px 'Open Sans', sans-serif"; ctx.textAlign = "center";
+    ctx.fillStyle = "rgba(0,0,0,.6)"; ctx.fillText(P.texto, x + 1, y + 1);
+    ctx.fillStyle = Mu.sueno ? "#ff9a9a" : "#e6e6f0"; ctx.fillText(P.texto, x, y);
+    ctx.restore();
+  }
+  function destello(ctx) {
+    var F = E.flash; if (!F) return;
+    var p = (performance.now() - F.t0) / 900;
+    if (p >= 0.5 && !F.hecho) { F.hecho = true; if (F.cb) F.cb(); }
+    if (p >= 1) { E.flash = null; return; }
+    ctx.fillStyle = "rgba(255,250,235," + (p < 0.5 ? p * 2 : (1 - p) * 2).toFixed(3) + ")"; ctx.fillRect(0, 0, W, H);
+  }
+
   function lugaresContemplar(ctx, cam) {
     var q = Y.s, t = Motor.reducirMovimiento ? 0 : J.t;
     (M.eventos || []).forEach(function (ev) {
@@ -429,6 +488,7 @@
     E.avisos.push({ texto: texto, t0: null, ms: ms || 4000, sfx: sfx, grupo: grupo });
     if (E.avisos.length > 4) E.avisos.splice(1, 1);
   };
+  Mu.limpiarAvisos = function () { E.avisos = []; };
   Mu.avisoActual = function () { var a = E.avisos && E.avisos[0]; return a && a.t0 != null ? a.texto : ""; };
 
   function camara() {
@@ -442,7 +502,7 @@
   Mu.camara = function () { return M ? camara() : { x: 0, y: 0, z: 1 }; };
 
   /* ---------- Dibujo ---------- */
-  var TINTE_HORA = { manana: "#ffe6bd", tarde: "#ffffff", noche: "#7f8cc0" };
+  var TINTE_HORA = { manana: "#ffe6bd", tarde: "#ffffff", noche: "#7f8cc0", atardecer: "#ffb07a" };   // atardecer: solo en los finales
   var TINTE_CLIMA = { soleado: "#ffffff", nublado: "#d3d8e2", lluvia: "#bcc6d8" };
   var TINTE_RUTA = { 0: "#ffffff", 1: "#d3e2ff", 2: "#ffdcc2", 3: "#ffffff", 4: "#e2e2e2" };
 
@@ -455,22 +515,35 @@
     return { c: mov ? PASOS[Math.floor(ms) % 4] : 1, f: dir === 0 ? 0 : dir === 3 ? 2 : 1, flip: dir === 1 };
   }
 
+  // Siluetas (sueños): el mismo sprite pero negro, un poco transparente y temblando.
+  var siluetas = typeof WeakMap !== "undefined" ? new WeakMap() : null;
+  function silueta(img) {
+    var c = siluetas && siluetas.get(img); if (c) return c;
+    c = document.createElement("canvas"); c.width = img.width; c.height = img.height;
+    var g = c.getContext("2d"); g.drawImage(img, 0, 0); g.globalCompositeOperation = "source-in"; g.fillStyle = "#07040c"; g.fillRect(0, 0, c.width, c.height);
+    if (siluetas) siluetas.set(img, c); return c;
+  }
   function dibujarNpc(ctx, n, cam) {
     var px = Math.round(n.x * T - cam.x), py = Math.round((n.y + 1) * T - 46 - cam.y);
+    var dib = function (img) { var a = [].slice.call(arguments); if (n.sombra) a[0] = silueta(img); ctx.drawImage.apply(ctx, a); };
+    if (n.sombra) { ctx.save(); ctx.globalAlpha = 0.82; ctx.translate(Motor.reducirMovimiento ? 0 : Math.round(Math.sin(J.t / 90 + n.x)), 0); }
     if (n.tipo === "walk") {
-      var s = sprite("ysd_per_" + n.sprite + "_walk"); if (!s) return;
-      var q = cuadroWalk(s.img, n.dir, n.mv || n.patrulla && n.anim || n.andando, n.anim / 130);
-      if (q.flip) { ctx.save(); ctx.translate(px + 32, py); ctx.scale(-1, 1); ctx.drawImage(s.img, q.c * 32, q.f * 48, 32, 48, 0, 0, 32, 48); ctx.restore(); }
-      else ctx.drawImage(s.img, q.c * 32, q.f * 48, 32, 48, px, py, 32, 48);
-      return;
+      var s = sprite("ysd_per_" + n.sprite + "_walk");
+      if (s) {
+        var q = cuadroWalk(s.img, n.dir, n.mv || n.patrulla && n.anim || n.andando, n.anim / 130);
+        if (q.flip) { ctx.save(); ctx.translate(px + 32, py); ctx.scale(-1, 1); dib(s.img, q.c * 32, q.f * 48, 32, 48, 0, 0, 32, 48); ctx.restore(); }
+        else dib(s.img, q.c * 32, q.f * 48, 32, 48, px, py, 32, 48);
+      }
+    } else {
+      var nombres = n.tipo === "grupo" ? ["comp_a", "comp_b", "comp_c"] : [n.sprite];
+      nombres.forEach(function (nm, k) {
+        var s = sprite("ysd_per_" + nm + "_2f"); if (!s) return;
+        var f = Motor.reducirMovimiento ? 0 : Math.floor((J.t + k * 300 + (n.anim || 0)) / 700) % 2;
+        var dx = n.tipo === "grupo" ? [-10, 14, 38][k] : 0, dy = n.tipo === "grupo" ? [0, 6, 0][k] : 0;
+        dib(s.img, f * 32, 0, 32, 48, px + dx, py + dy + (n.mv && !Motor.reducirMovimiento ? -Math.abs(Math.sin(n.anim / 90)) * 2 : 0), 32, 48);
+      });
     }
-    var nombres = n.tipo === "grupo" ? ["comp_a", "comp_b", "comp_c"] : [n.sprite];
-    nombres.forEach(function (nm, k) {
-      var s = sprite("ysd_per_" + nm + "_2f"); if (!s) return;
-      var f = Motor.reducirMovimiento ? 0 : Math.floor((J.t + k * 300 + (n.anim || 0)) / 700) % 2;
-      var dx = n.tipo === "grupo" ? [-10, 14, 38][k] : 0, dy = n.tipo === "grupo" ? [0, 6, 0][k] : 0;
-      ctx.drawImage(s.img, f * 32, 0, 32, 48, px + dx, py + dy + (n.mv && !Motor.reducirMovimiento ? -Math.abs(Math.sin(n.anim / 90)) * 2 : 0), 32, 48);
-    });
+    if (n.sombra) ctx.restore();
   }
 
   /* ---------- Lluvia con partículas: gotas en dos profundidades, salpicaduras al caer y ráfagas de viento ---------- */
@@ -712,10 +785,12 @@
         ctx.beginPath(); ctx.ellipse(cx, cy, 150, 60, 0, 0, 6.3); ctx.ellipse(cx + 90, cy + 20, 110, 50, 0, 0, 6.3); ctx.fill();
       }
     }
-    var aura = Mu.aura, nh = aura ? 30 : 9, rapido = aura ? 3.2 : 1;
-    if ((a.hora !== "noche" || aura) && a.clima !== "lluvia") {
+    var w = auraK().viento, nh = Math.round(9 + 21 * w), rapido = 1 + 2.2 * w;
+    vientoT += Math.max(0, Math.min(100, t - (vientoUlt || t))) * rapido; vientoUlt = t;   // tiempo propio del viento: acelera sin saltos
+    var tv = vientoT;
+    if ((a.hora !== "noche" || w > 0) && a.clima !== "lluvia") {
       for (i = 0; i < nh; i++) {
-        var p = ((t * rapido / (9000 + i * 900)) + ruido1(i)) % 1, lx = p * (VW + 80) - 40 + Math.sin(t * rapido / 700 + i) * 10 * rapido, ly = ruido1(i * 3) * VH * 0.9 + p * 60 * rapido + Math.sin(t / 500 + i * 2) * 6;
+        var p = ((tv / (9000 + i * 900)) + ruido1(i)) % 1, lx = p * (VW + 80) - 40 + Math.sin(tv / 700 + i) * 10 * rapido, ly = ruido1(i * 3) * VH * 0.9 + p * 60 * rapido + Math.sin(t / 500 + i * 2) * 6;
         ctx.fillStyle = ["#6f9a3c", "#d98a3a", "#a8c25a"][i % 3]; ctx.globalAlpha = 0.85;
         ctx.fillRect(Math.round(lx), Math.round(ly), 2, 2); ctx.fillRect(Math.round(lx) + 1, Math.round(ly) - 1, 1, 1);
       }
@@ -838,6 +913,7 @@
 
     ambienteFrente(ctx, cam);
     lugaresContemplar(ctx, cam);
+    brillosRecuerdo(ctx, cam);
     if (Mu.encima) Mu.encima(ctx, cam);
     ctx.restore();
 
@@ -851,7 +927,10 @@
     multiplicar(ctx, TINTE_CLIMA[a.clima] || "#fff", 0.7);
     multiplicar(ctx, TINTE_RUTA[a.ruta] || "#fff", 0.6);
     luzFarolas(ctx, cam, a);
-    if (Mu.aura) auraLuz(ctx, cam, a);
+    if (E.aura) auraLuz(ctx, cam, a);
+    if (Mu.sueno && Mu.dibujarSueno) Mu.dibujarSueno(ctx, cam);
+    pensamiento(ctx, cam);
+    destello(ctx);
     if (a.clima === "lluvia" && a.exterior) lloverMundo(ctx);
     // viñeta: se cierra con la carga
     var vg = 0.16 + 0.035 * a.carga, g = ctx.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, H * 0.95);
@@ -899,14 +978,55 @@
     ctx.restore();
   }
 
+  // Aura: solo afuera o junto a una ventana. Entra con una transición: barras de cine, la cámara se acerca, el viento sube,
+  // y en el golpe un destello con una onda de luz (ahí cae el drop). Sale con las barras retirándose.
+  var vientoT = 0, vientoUlt = 0, ENTRA = 1500, GOLPE = 0.72, SALE = 600;
+  function suave(x) { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }
+  function auraK() {
+    var A = E.aura; if (!A) return { barras: 0, brillo: 0, viento: 0, destello: 0, onda: 0 };
+    var p = (performance.now() - A.t0) / (A.modo === "sale" ? SALE : ENTRA);
+    if (A.modo === "entra") {
+      if (p >= GOLPE && !A.golpe) { A.golpe = true; if (A.alGolpe) A.alGolpe(); }
+      if (p >= 1) { A.modo = "on"; Mu.bloq = Math.max(0, Mu.bloq - 1); if (A.alFin) A.alFin(); }
+      var d = p < GOLPE ? 0 : (p - GOLPE) / (1 - GOLPE);
+      return { barras: suave(p / GOLPE), brillo: suave(d), viento: suave(p), destello: p < GOLPE ? 0 : 1 - d, onda: d };
+    }
+    if (A.modo === "sale") {
+      if (p >= 1) { E.aura = null; return auraK(); }
+      var r = 1 - suave(p); return { barras: r, brillo: r, viento: r, destello: 0, onda: 0 };
+    }
+    return { barras: 1, brillo: 1, viento: 1, destello: 0, onda: 0 };
+  }
+  Mu.lugarAura = function () {
+    if (!M) return null;
+    if (Mu.amb && Mu.amb.exterior) return "afuera";
+    var tx = E.x / T, ty = E.y / T;
+    if (!M._vent) M._vent = ventanasDeSala();
+    return M._vent.some(function (v) { return tx >= v[0] - 1.5 && tx <= v[1] + 2.5 && ty - v[2] <= 4; }) ? "ventana" : null;
+  };
+  Mu.auraModo = function () { return E.aura ? E.aura.modo : null; };
+  Mu.empezarAura = function (alGolpe, alFin) {
+    if (E.aura) return;
+    E.aura = { modo: "entra", t0: performance.now(), alGolpe: alGolpe, alFin: alFin };
+    Mu.aura = true; E.dir = 0; E.mov = false; Mu.bloq++;
+  };
+  Mu.terminarAura = function (yaMismo) {
+    if (!E.aura) return;
+    if (E.aura.modo === "entra") Mu.bloq = Math.max(0, Mu.bloq - 1);
+    Mu.aura = false;
+    if (yaMismo) E.aura = null; else E.aura = { modo: "sale", t0: performance.now() };
+    if (Mu.alTerminarAura) Mu.alTerminarAura();
+  };
   function auraLuz(ctx, cam, a) {
-    var t = Motor.reducirMovimiento ? 0 : J.t, z = cam.z, px = (E.x - cam.x) * z, py = (E.y - 14 - cam.y) * z, k = 0.85 + 0.15 * Math.sin(t / 260), i;
-    ctx.save(); ctx.globalCompositeOperation = "lighter";
-    if (a.exterior) {
-      ctx.fillStyle = "rgba(255,190,110,.16)"; ctx.fillRect(0, 0, W, H);
+    var K = auraK(); if (!E.aura && !K.barras) return;
+    var t = Motor.reducirMovimiento ? 0 : J.t, z = cam.z, px = (E.x - cam.x) * z, py = (E.y - 14 - cam.y) * z, k = (0.85 + 0.15 * Math.sin(t / 260)) * K.brillo, i;
+    ctx.save(); ctx.beginPath(); ctx.rect(-cam.x * z, -cam.y * z, PW * z, PH * z); ctx.clip();   // la luz solo dentro de la sala
+    ctx.globalCompositeOperation = "lighter";
+    if (a.exterior || Mu.lugarAura() === "ventana") {
+      ctx.fillStyle = "rgba(255,190,110," + ((a.exterior ? 0.16 : 0.09) * K.brillo).toFixed(3) + ")"; ctx.fillRect(0, 0, W, H);
       for (i = 0; i < 5; i++) {
         var rx = 40 + i * 140 + Math.sin(t / 1300 + i) * 30;
-        ctx.fillStyle = "rgba(255,226,160," + (0.07 + 0.04 * Math.sin(t / 700 + i * 2)).toFixed(3) + ")";
+        ctx.fillStyle = "rgba(255,226,160," + ((0.07 + 0.04 * Math.sin(t / 700 + i * 2)) * K.brillo).toFixed(3) + ")";
         ctx.beginPath(); ctx.moveTo(rx, 0); ctx.lineTo(rx + 70, 0); ctx.lineTo(rx - 40, H); ctx.lineTo(rx - 130, H); ctx.fill();
       }
     }
@@ -915,9 +1035,18 @@
     ctx.fillStyle = g; ctx.fillRect(px - r, py - r, r * 2, r * 2);
     for (i = 0; i < 16; i++) {
       var f = ((t / 1400 + ruido1(i * 7)) % 1), sx = px + (ruido1(i) - 0.5) * 44 * z + Math.sin(t / 300 + i) * 4, sy = py + 18 * z - f * 70 * z;
-      ctx.fillStyle = "rgba(255,240,180," + (1 - f).toFixed(2) + ")"; ctx.fillRect(Math.round(sx), Math.round(sy), 2 * z, 2 * z);
+      ctx.fillStyle = "rgba(255,240,180," + ((1 - f) * K.brillo).toFixed(2) + ")"; ctx.fillRect(Math.round(sx), Math.round(sy), 2 * z, 2 * z);
     }
+    if (K.onda > 0 && K.onda < 1) {                          // la onda de luz del golpe
+      ctx.strokeStyle = "rgba(255,236,170," + (1 - K.onda).toFixed(2) + ")"; ctx.lineWidth = 6 * (1 - K.onda) + 1;
+      ctx.beginPath(); ctx.arc(px, py, 20 * z + K.onda * Math.max(W, H) * 0.7, 0, Math.PI * 2); ctx.stroke();
+    }
+    if (K.destello > 0) { ctx.fillStyle = "rgba(255,248,225," + (0.75 * K.destello * K.destello).toFixed(3) + ")"; ctx.fillRect(0, 0, W, H); }
     ctx.restore();
+    if (K.barras > 0) {                                       // barras de cine
+      var bh = Math.round(H * 0.11 * K.barras);
+      ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, bh); ctx.fillRect(0, H - bh, W, bh);
+    }
   }
 
   function pie(ctx, sinReloj) {

@@ -56,7 +56,7 @@ MC: Cinco minutos. Nomás.
 ## r2_acto2
 > Pasan los días. La casa suena igual: la tele, los cubiertos, los pasos.
 > Ya sabes cómo llegar a tu cuarto sin que nadie te detenga.
-MC(cansado): Tres días más. A ver cómo salen.
+MC(cansado): Cinco días más. A ver cómo salen.
 
 ## r2_d1
 > Suena la alarma. Desde la cocina se oyen los cubiertos y la tele.
@@ -264,7 +264,7 @@ MC: Gracias por quedarse.
 @de Chat familiar
 @msg Ya quedó la lista: los primos con mejor promedio llevan el postre extra jajaja
 
-## msg_2_d3_b
+## msg_2_d5_b
 @de Tía
 @msg Mijo, sigues ahí?
 @ultimo
